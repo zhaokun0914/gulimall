@@ -1,5 +1,6 @@
 package com.atguigu.gulimall.product.service;
 
+import com.atguigu.gulimall.product.entity.SpuInfoDescEntity;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.product.entity.SpuInfoEntity;
@@ -22,5 +23,7 @@ public interface SpuInfoService extends IService<SpuInfoEntity> {
      * 保存商品（SPU + SKU）完整信息
      */
     void saveSpuInfo(SpuSaveVo vo);
+
+    void saveBaseSpuInfo(SpuInfoEntity infoEntity);
 }
 

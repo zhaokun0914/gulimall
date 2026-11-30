@@ -38,19 +38,19 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
     @Autowired
     private SpuInfoDescService spuInfoDescService;
     @Autowired
-    private SpuImagesService  spuImagesService;
+    private SpuImagesService spuImagesService;
     @Autowired
-    private AttrService  attrService;
+    private AttrService attrService;
     @Autowired
-    private ProductAttrValueService  productAttrValueService;
+    private ProductAttrValueService productAttrValueService;
     @Autowired
-    private SkuInfoService  skuInfoService;
+    private SkuInfoService skuInfoService;
     @Autowired
-    private SkuImagesService  skuImagesService;
+    private SkuImagesService skuImagesService;
     @Autowired
-    private SkuSaleAttrValueService  skuSaleAttrValueService;
+    private SkuSaleAttrValueService skuSaleAttrValueService;
     @Autowired
-    private CouponFeignService  couponFeignService;
+    private CouponFeignService couponFeignService;
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {
@@ -64,6 +64,7 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
 
     /**
      * 保存商品（SPU + SKU）完整信息
+     * TODO 高级部分完善
      */
     @Transactional
     @Override
@@ -106,17 +107,17 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
         BeanUtils.copyProperties(bounds, spuBoundTo);
         spuBoundTo.setSpuId(infoEntity.getId());
         R r = couponFeignService.saveSpuBounds(spuBoundTo);
-        if(r.getCode() != 0){
+        if (r.getCode() != 0) {
             log.error("远程保存spu积分信息失败");
         }
 
         //6、保存当前spu对应的所有sku信息;
         List<Skus> skus = vo.getSkus();
-        if(skus != null && skus.size() > 0){
+        if (skus != null && !skus.isEmpty()) {
             skus.forEach(item -> {
                 String defaultImg = "";
                 for (Images image : item.getImages()) {
-                    if(image.getDefaultImg() == 1){
+                    if (image.getDefaultImg() == 1) {
                         defaultImg = image.getImgUrl();
                     }
                 }
@@ -158,9 +159,10 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
                 SkuReductionTo skuReductionTo = new SkuReductionTo();
                 BeanUtils.copyProperties(item, skuReductionTo);
                 skuReductionTo.setSkuId(skuId);
-                if(skuReductionTo.getFullCount() > 0 || skuReductionTo.getFullPrice().compareTo(new BigDecimal("0")) == 1){
+                if (skuReductionTo.getFullCount() > 0 || skuReductionTo.getFullPrice()
+                                                                       .compareTo(BigDecimal.ZERO) > 0) {
                     R r1 = couponFeignService.saveSkuReduction(skuReductionTo);
-                    if(r1.getCode() != 0){
+                    if (r1.getCode() != 0) {
                         log.error("远程保存sku优惠信息失败");
                     }
                 }

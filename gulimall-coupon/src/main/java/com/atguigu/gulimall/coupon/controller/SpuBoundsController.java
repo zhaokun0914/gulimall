@@ -48,12 +48,12 @@ public class SpuBoundsController {
     }
 
     /**
-     * 保存
+     * 保存：接收商品服务远程调用，保存 SPU 积分设置（sms_spu_bounds）
      */
-    @RequestMapping("/save")
+    @PostMapping("/save")
     //@RequiresPermissions("coupon:spubounds:save")
     public R save(@RequestBody SpuBoundsEntity spuBounds){
-            spuBoundsService.save(spuBounds);
+        spuBoundsService.save(spuBounds);
 
         return R.ok();
     }

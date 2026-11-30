@@ -61,4 +61,11 @@ public class R extends HashMap<String, Object> {
 		super.put(key, value);
 		return this;
 	}
+
+	/**
+	 * 获取响应状态码，供远程调用方判断结果
+	 */
+	public Integer getCode() {
+		return (Integer) this.get("code");
+	}
 }

@@ -63,6 +63,48 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
     }
 
     /**
+     * SPU 检索：按关键字、状态、品牌、分类组合条件分页查询
+     */
+    @Override
+    public PageUtils queryPageByCondition(Map<String, Object> params) {
+        // 构造查询条件，各条件之间均为 AND 关系
+        QueryWrapper<SpuInfoEntity> wrapper = new QueryWrapper<>();
+
+        // 关键字：id 精确匹配 或 spu_name 模糊匹配，必须用 and 括号包起来
+        String key = (String) params.get("key");
+        if(!StringUtils.isEmpty(key)){
+            wrapper.and(w -> {
+                w.eq("id", key).or().like("spu_name", key);
+            });
+        }
+
+        // 上架状态
+        String status = (String) params.get("status");
+        if(!StringUtils.isEmpty(status)){
+            wrapper.eq("publish_status", status);
+        }
+
+        // 品牌，排除 "0"（全部）
+        String brandId = (String) params.get("brandId");
+        if(!StringUtils.isEmpty(brandId) && !"0".equalsIgnoreCase(brandId)){
+            wrapper.eq("brand_id", brandId);
+        }
+
+        // 三级分类，排除 "0"（全部）
+        String catelogId = (String) params.get("catelogId");
+        if(!StringUtils.isEmpty(catelogId) && !"0".equalsIgnoreCase(catelogId)){
+            wrapper.eq("catalog_id", catelogId);
+        }
+
+        IPage<SpuInfoEntity> page = this.page(
+                new Query<SpuInfoEntity>().getPage(params),
+                wrapper
+        );
+
+        return new PageUtils(page);
+    }
+
+    /**
      * 保存商品（SPU + SKU）完整信息
      * TODO 高级部分完善
      */

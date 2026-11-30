@@ -20,6 +20,11 @@ public interface SpuInfoService extends IService<SpuInfoEntity> {
     PageUtils queryPage(Map<String, Object> params);
 
     /**
+     * SPU 检索：按关键字、状态、品牌、分类组合条件分页查询
+     */
+    PageUtils queryPageByCondition(Map<String, Object> params);
+
+    /**
      * 保存商品（SPU + SKU）完整信息
      */
     void saveSpuInfo(SpuSaveVo vo);

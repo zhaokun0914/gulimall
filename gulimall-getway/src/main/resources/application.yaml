@@ -40,6 +40,15 @@ spring:
             # 把/api/* 去掉,剩下的留下来
             - RewritePath=/api/(?<segment>.*),/$\{segment}
 
+        #ware服务路由
+        - id: ware_route
+          uri: lb://gulimall-ware
+          predicates:
+            - Path=/api/ware/**
+          filters:
+            # 把/api/* 去掉,剩下的留下来
+            - RewritePath=/api/(?<segment>.*),/$\{segment}
+
         - id: admin_route
           uri: lb://renren-fast
           predicates:

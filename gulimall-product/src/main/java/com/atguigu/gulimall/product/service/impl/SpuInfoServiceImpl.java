@@ -5,10 +5,16 @@ import com.atguigu.common.utils.Query;
 import com.atguigu.gulimall.product.dao.SpuInfoDao;
 import com.atguigu.gulimall.product.entity.AttrEntity;
 import com.atguigu.gulimall.product.entity.ProductAttrValueEntity;
+import com.atguigu.gulimall.product.entity.SkuImagesEntity;
+import com.atguigu.gulimall.product.entity.SkuInfoEntity;
+import com.atguigu.gulimall.product.entity.SkuSaleAttrValueEntity;
 import com.atguigu.gulimall.product.entity.SpuInfoDescEntity;
 import com.atguigu.gulimall.product.entity.SpuInfoEntity;
 import com.atguigu.gulimall.product.service.*;
+import com.atguigu.gulimall.product.vo.Attr;
 import com.atguigu.gulimall.product.vo.BaseAttrs;
+import com.atguigu.gulimall.product.vo.Images;
+import com.atguigu.gulimall.product.vo.Skus;
 import com.atguigu.gulimall.product.vo.SpuSaveVo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -17,6 +23,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.Date;
 import java.util.List;
@@ -35,6 +42,12 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
     private AttrService  attrService;
     @Autowired
     private ProductAttrValueService  productAttrValueService;
+    @Autowired
+    private SkuInfoService  skuInfoService;
+    @Autowired
+    private SkuImagesService  skuImagesService;
+    @Autowired
+    private SkuSaleAttrValueService  skuSaleAttrValueService;
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {
@@ -87,14 +100,52 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
         //5、保存spu的积分信息;gulimall_sms->sms_spu_bounds
 
         //6、保存当前spu对应的所有sku信息;
+        List<Skus> skus = vo.getSkus();
+        if(skus != null && skus.size() > 0){
+            skus.forEach(item -> {
+                String defaultImg = "";
+                for (Images image : item.getImages()) {
+                    if(image.getDefaultImg() == 1){
+                        defaultImg = image.getImgUrl();
+                    }
+                }
+                SkuInfoEntity skuInfoEntity = new SkuInfoEntity();
+                BeanUtils.copyProperties(item, skuInfoEntity);
+                skuInfoEntity.setBrandId(infoEntity.getBrandId());
+                skuInfoEntity.setCatalogId(infoEntity.getCatalogId());
+                skuInfoEntity.setSaleCount(0L);
+                skuInfoEntity.setSpuId(infoEntity.getId());
+                skuInfoEntity.setSkuDefaultImg(defaultImg);
+                //6.1)、sku的基本信息;pms_sku_info
+                skuInfoService.saveSkuInfo(skuInfoEntity);
 
-        //6.1)、sku的基本信息;pms_sku_info
+                Long skuId = skuInfoEntity.getSkuId();
+                List<SkuImagesEntity> imagesEntities = item.getImages().stream().map(img -> {
+                    SkuImagesEntity skuImagesEntity = new SkuImagesEntity();
+                    skuImagesEntity.setSkuId(skuId);
+                    skuImagesEntity.setImgUrl(img.getImgUrl());
+                    skuImagesEntity.setDefaultImg(img.getDefaultImg());
+                    return skuImagesEntity;
+                }).filter(entity -> {
+                    //返回true就是需要，false就是剔除
+                    return !StringUtils.isEmpty(entity.getImgUrl());
+                }).collect(Collectors.toList());
+                //6.2)、sku的图片信息;pms_sku_images
+                skuImagesService.saveBatch(imagesEntities);
 
-        //6.2)、sku的图片信息;pms_sku_images
+                List<Attr> attr = item.getAttr();
+                List<SkuSaleAttrValueEntity> skuSaleAttrValueEntities = attr.stream().map(a -> {
+                    SkuSaleAttrValueEntity attrValueEntity = new SkuSaleAttrValueEntity();
+                    BeanUtils.copyProperties(a, attrValueEntity);
+                    attrValueEntity.setSkuId(skuId);
+                    return attrValueEntity;
+                }).collect(Collectors.toList());
+                //6.3)、sku的销售属性信息:pms_sku_sale_attr_value
+                skuSaleAttrValueService.saveBatch(skuSaleAttrValueEntities);
+            });
+        }
 
-        //6.3)、sku的销售属性信息:pms_sku_sale_attr_value
-
-        //6.4)、sku的优惠、满减等信息; gulimall_sms->sms_sku_ladder\sms_sku_full_reduction\sms_
+        //6.4)、sku的优惠、满减等信息; gulimall_sms->sms_sku_ladder\sms_sku_full_reduction\sms_member_price
     }
 
     @Override

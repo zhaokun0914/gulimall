@@ -11,7 +11,8 @@
     "e2e": "node test/e2e/runner.js",
     "test": "npm run unit && npm run e2e",
     "lint": "eslint --ext .js,.vue src test/unit/specs test/e2e/specs",
-    "build": "gulp"
+    "build": "gulp",
+    "postinstall": "node scripts/patch-wds-spdy.js"
   },
   "dependencies": {
     "axios": "0.17.1",
@@ -26,6 +27,7 @@
     "lodash": "4.17.5",
     "node-sass": "npm:sass@^1.100.0",
     "npm": "^6.9.0",
+    "pubsub-js": "^1.9.5",
     "sass-loader": "6.0.6",
     "svg-sprite-loader": "3.7.3",
     "vue": "2.5.16",

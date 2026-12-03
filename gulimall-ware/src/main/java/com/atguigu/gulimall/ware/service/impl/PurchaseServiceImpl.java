@@ -83,4 +83,35 @@ public class PurchaseServiceImpl extends ServiceImpl<PurchaseDao, PurchaseEntity
         this.updateById(purchaseEntity);
     }
 
+    @Transactional
+    @Override
+    public void received(List<Long> ids) {
+        // 只领取新建或已分配状态的采购单
+        List<PurchaseEntity> collect = ids.stream()
+                .map(this::getById)
+                .filter(item -> item.getStatus() == WareConstant.PurchaseStatusEnum.CREATED.getCode()
+                        || item.getStatus() == WareConstant.PurchaseStatusEnum.ASSIGNED.getCode())
+                .map(item -> {
+                    item.setStatus(WareConstant.PurchaseStatusEnum.RECEIVE.getCode());
+                    item.setUpdateTime(new Date());
+                    return item;
+                })
+                .collect(Collectors.toList());
+
+        // 改变采购单状态
+        this.updateBatchById(collect);
+
+        // 改变采购项状态为正在采购
+        collect.forEach(item -> {
+            List<PurchaseDetailEntity> entities = detailService.listDetailByPurchaseId(item.getId());
+            List<PurchaseDetailEntity> detailEntities = entities.stream().map(entity -> {
+                PurchaseDetailEntity detailEntity = new PurchaseDetailEntity();
+                detailEntity.setId(entity.getId());
+                detailEntity.setStatus(WareConstant.PurchaseDetailStatusEnum.BUYING.getCode());
+                return detailEntity;
+            }).collect(Collectors.toList());
+            detailService.updateBatchById(detailEntities);
+        });
+    }
+
 }

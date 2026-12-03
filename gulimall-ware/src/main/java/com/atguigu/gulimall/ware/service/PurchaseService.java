@@ -5,6 +5,7 @@ import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.ware.entity.PurchaseEntity;
 import com.atguigu.gulimall.ware.vo.MergeVo;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,5 +28,10 @@ public interface PurchaseService extends IService<PurchaseEntity> {
      * 合并采购需求
      */
     void mergePurchase(MergeVo mergeVo);
+
+    /**
+     * 领取采购单
+     */
+    void received(List<Long> ids);
 }
 

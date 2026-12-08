@@ -26,6 +26,11 @@
           @click="deleteHandle()"
           :disabled="dataListSelections.length <= 0"
         >批量删除</el-button>
+        <el-button
+          type="warning"
+          @click="receivedHandle()"
+          :disabled="dataListSelections.length <= 0"
+        >领取采购单</el-button>
       </el-form-item>
     </el-form>
     <el-table
@@ -62,6 +67,12 @@
             v-if="scope.row.status==0||scope.row.status==1"
             @click="opendrawer(scope.row)"
           >分配</el-button>
+          <el-button
+            type="text"
+            size="small"
+            v-if="scope.row.status==2"
+            @click="openDoneDialog(scope.row)"
+          >完成采购</el-button>
           <el-button type="text" size="small" @click="addOrUpdateHandle(scope.row.id)">修改</el-button>
           <el-button type="text" size="small" @click="deleteHandle(scope.row.id)">删除</el-button>
         </template>
@@ -92,6 +103,31 @@
         <el-button type="primary" @click="assignUser">确 定</el-button>
       </span>
     </el-dialog>
+    <el-dialog title="完成采购" :visible.sync="donedialogVisible" width="70%">
+      <el-table :data="doneItems" border style="width: 100%">
+        <el-table-column prop="itemId" header-align="center" align="center" label="采购项id"></el-table-column>
+        <el-table-column prop="skuId" header-align="center" align="center" label="商品id"></el-table-column>
+        <el-table-column prop="skuNum" header-align="center" align="center" label="采购数量"></el-table-column>
+        <el-table-column prop="wareId" header-align="center" align="center" label="仓库id"></el-table-column>
+        <el-table-column header-align="center" align="center" label="采购结果">
+          <template slot-scope="scope">
+            <el-select v-model="scope.row.status" style="width:120px;">
+              <el-option label="完成" :value="3"></el-option>
+              <el-option label="采购失败" :value="4"></el-option>
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column header-align="center" align="center" label="失败原因">
+          <template slot-scope="scope">
+            <el-input v-model="scope.row.reason" :disabled="scope.row.status !== 4" placeholder="采购失败时填写"></el-input>
+          </template>
+        </el-table-column>
+      </el-table>
+      <span slot="footer" class="dialog-footer">
+        <el-button @click="donedialogVisible = false">取 消</el-button>
+        <el-button type="primary" @click="donePurchase">确 定</el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
@@ -114,7 +150,9 @@ export default {
       addOrUpdateVisible: false,
       caigoudialogVisible: false,
       userId: '',
-      userList: []
+      userList: [],
+      donedialogVisible: false,
+      doneItems: []
     }
   },
   components: {
@@ -180,6 +218,91 @@ export default {
         this.userList = data.page.list
       })
     },
+    // 领取采购单
+    receivedHandle () {
+      let ids = this.dataListSelections.map(item => {
+        return item.id
+      })
+      this.$confirm(`确定领取采购单[id=${ids.join(',')}]吗？`, '提示', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }).then(() => {
+        this.$http({
+          url: this.$http.adornUrl('/ware/purchase/received'),
+          method: 'post',
+          data: this.$http.adornData(ids, false)
+        }).then(({ data }) => {
+          if (data && data.code === 0) {
+            this.$message({
+              message: '操作成功',
+              type: 'success',
+              duration: 1500,
+              onClose: () => {
+                this.getDataList()
+              }
+            })
+          } else {
+            this.$message.error((data && data.msg) || '领取失败')
+          }
+        }).catch(() => {
+          this.$message.error('领取失败')
+        })
+      }).catch(() => {})
+    },
+    // 打开完成采购弹窗
+    openDoneDialog (row) {
+      this.currentRow = row
+      this.$http({
+        url: this.$http.adornUrl(`/ware/purchasedetail/listbypurchase/${row.id}`),
+        method: 'get'
+      }).then(({ data }) => {
+        if (data && data.code === 0) {
+          this.doneItems = data.list.map(item => {
+            return {
+              itemId: item.id,
+              skuId: item.skuId,
+              skuNum: item.skuNum,
+              wareId: item.wareId,
+              status: 3,
+              reason: ''
+            }
+          })
+          this.donedialogVisible = true
+        } else {
+          this.$message.error((data && data.msg) || '查询采购项失败')
+        }
+      }).catch(() => {
+        this.$message.error('查询采购项失败')
+      })
+    },
+    // 完成采购
+    donePurchase () {
+      let items = this.doneItems.map(item => {
+        return { itemId: item.itemId, status: item.status, reason: item.reason }
+      })
+      this.$http({
+        url: this.$http.adornUrl('/ware/purchase/done'),
+        method: 'post',
+        data: this.$http.adornData({ id: this.currentRow.id, items: items }, false)
+      }).then(({ data }) => {
+        if (data && data.code === 0) {
+          this.donedialogVisible = false
+          this.$message({
+            message: '操作成功',
+            type: 'success',
+            duration: 1500,
+            onClose: () => {
+              this.getDataList()
+            }
+          })
+        } else {
+          this.$message.error((data && data.msg) || '完成采购失败')
+        }
+      }).catch(() => {
+        this.$message.error('完成采购失败')
+      })
+    },
     // 获取数据列表
     getDataList () {
       this.dataListLoading = true
@@ -189,7 +312,8 @@ export default {
         params: this.$http.adornParams({
           page: this.pageIndex,
           limit: this.pageSize,
-          key: this.dataForm.key
+          key: this.dataForm.key,
+          status: this.dataForm.status
         })
       }).then(({ data }) => {
         if (data && data.code === 0) {

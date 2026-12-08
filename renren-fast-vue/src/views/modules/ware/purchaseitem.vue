@@ -55,7 +55,7 @@
         <template slot-scope="scope">
           <el-tag v-if="scope.row.status==0">新建</el-tag>
           <el-tag type="info" v-if="scope.row.status==1">已分配</el-tag>
-          <el-tag type="wanring" v-if="scope.row.status==2">正在采购</el-tag>
+          <el-tag type="warning" v-if="scope.row.status==2">正在采购</el-tag>
           <el-tag type="success" v-if="scope.row.status==3">已完成</el-tag>
           <el-tag type="danger" v-if="scope.row.status==4">采购失败</el-tag>
         </template>
@@ -136,6 +136,32 @@ export default {
       let items = this.dataListSelections.map(item => {
         return item.id
       })
+      let payload = this.purchaseId
+        ? { purchaseId: this.purchaseId, items: items }
+        : { items: items }
+      let doMerge = () => {
+        this.$http({
+          url: this.$http.adornUrl('/ware/purchase/merge'),
+          method: 'post',
+          data: this.$http.adornData(payload, false)
+        }).then(({ data }) => {
+          if (data && data.code === 0) {
+            this.purchaseId = ''
+            this.$message({
+              message: '操作成功',
+              type: 'success',
+              duration: 1500,
+              onClose: () => {
+                this.getDataList()
+              }
+            })
+          } else {
+            this.$message.error((data && data.msg) || '合并失败')
+          }
+        }).catch(() => {
+          this.$message.error('合并失败')
+        })
+      }
       if (!this.purchaseId) {
         this.$confirm(
           '没有选择任何【采购单】，将自动创建新单进行合并。确认吗？',
@@ -145,28 +171,9 @@ export default {
             cancelButtonText: '取消',
             type: 'warning'
           }
-        )
-          .then(() => {
-            this.$http({
-              url: this.$http.adornUrl('/ware/purchase/merge'),
-              method: 'post',
-              data: this.$http.adornData({ items: items }, false)
-            }).then(({ data }) => {
-              this.getDataList()
-            })
-          })
-          .catch(() => {})
+        ).then(doMerge).catch(() => {})
       } else {
-        this.$http({
-          url: this.$http.adornUrl('/ware/purchase/merge'),
-          method: 'post',
-          data: this.$http.adornData(
-            { purchaseId: this.purchaseId, items: items },
-            false
-          )
-        }).then(({ data }) => {
-          this.getDataList()
-        })
+        doMerge()
       }
       this.mergedialogVisible = false
     },
@@ -185,6 +192,7 @@ export default {
       }
       if (cmd === 'merge') {
         if (this.dataListSelections.length !== 0) {
+          this.purchaseId = ''
           this.getUnreceivedPurchase()
           this.mergedialogVisible = true
         } else {

@@ -16,5 +16,10 @@ import java.util.Map;
 public interface WareSkuService extends IService<WareSkuEntity> {
 
     PageUtils queryPage(Map<String, Object> params);
+
+    /**
+     * 增加库存
+     */
+    void addStock(Long skuId, Long wareId, Integer skuNum);
 }
 

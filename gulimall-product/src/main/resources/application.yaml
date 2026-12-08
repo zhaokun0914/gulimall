@@ -4,6 +4,7 @@ spring:
     name: gulimall-product
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss # 统一时间格式，避免返回 ISO 时间戳
+    time-zone: GMT+8
   datasource:
     username: root
     password: root

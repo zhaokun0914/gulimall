@@ -11,7 +11,12 @@ import org.elasticsearch.client.RestHighLevelClient;
 import org.elasticsearch.common.xcontent.XContentType;
 import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.search.SearchHit;
+import org.elasticsearch.search.aggregations.AggregationBuilders;
+import org.elasticsearch.search.aggregations.bucket.terms.Terms;
+import org.elasticsearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
+import org.elasticsearch.search.aggregations.metrics.Avg;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
+import org.elasticsearch.search.sort.SortOrder;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +27,8 @@ import java.io.IOException;
 
 /**
  * high-level-client API 测试。
+ *
+ * Query DSL 整理版中的每个示例都对应一个测试方法，便于对照学习。
  */
 @RunWith(SpringRunner.class)
 @SpringBootTest
@@ -58,25 +65,272 @@ public class GulimallSearchApplicationTests {
     }
 
     /**
-     * 检索 bank 索引中 address 包含 mill 的记录，并按年龄分布、平均薪资聚合。
+     * 检索 bank 索引中 address 包含 mill 的记录。
      */
     @Test
     public void searchData() throws IOException {
-        SearchRequest searchRequest = new SearchRequest();
-        searchRequest.indices("bank");
-
         SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
         sourceBuilder.query(QueryBuilders.matchQuery("address", "mill"));
-        System.out.println("检索条件：" + sourceBuilder);
+        execute("P125 基础检索", sourceBuilder);
+    }
+
+    // ------------------------------------------------------------------
+    // 一、Query DSL 基础查询
+    // ------------------------------------------------------------------
+
+    /**
+     * GET bank/_search { "query": {"match_all": {}}, "from":0, "size":5,
+     *                    "sort":[{"account_number":{"order":"desc"}}] }
+     */
+    @Test
+    public void matchAllWithSortAndPage() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchAllQuery());
+        sourceBuilder.from(0);
+        sourceBuilder.size(5);
+        sourceBuilder.sort("account_number", SortOrder.DESC);
+        execute("match_all + 分页 + 排序", sourceBuilder);
+    }
+
+    /**
+     * GET bank/_search { "query": {"match_all": {}}, "from":0, "size":5,
+     *                    "_source": ["age","balance"] }
+     */
+    @Test
+    public void sourceFilter() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchAllQuery());
+        sourceBuilder.from(0);
+        sourceBuilder.size(5);
+        sourceBuilder.fetchSource(new String[]{"age", "balance"}, null);
+        execute("_source 只返回 age 和 balance", sourceBuilder);
+    }
+
+    /**
+     * GET bank/_search { "query": {"match": {"account_number": "20"}} }
+     * 非字符串字段：精确匹配。
+     */
+    @Test
+    public void matchNumber() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchQuery("account_number", "20"));
+        execute("match 非字符串精确匹配 account_number=20", sourceBuilder);
+    }
+
+    /**
+     * GET bank/_search { "query": {"match": {"address": "mill"}} }
+     * 字符串字段：全文检索，带相关性得分。
+     */
+    @Test
+    public void matchString() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchQuery("address", "mill"));
+        execute("match 字符串全文检索 address=mill", sourceBuilder);
+    }
+
+    /**
+     * GET bank/_search { "query": {"match": {"address": "mill road"}} }
+     * 多个单词：分词后全文检索（match 或 road 或 mill road）。
+     */
+    @Test
+    public void matchMultipleWords() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchQuery("address", "mill road"));
+        execute("match 多词分词检索 address=mill road", sourceBuilder);
+    }
+
+    /**
+     * GET bank/_search { "query": {"match_phrase": {"address": "mill road"}} }
+     * 短语匹配：不分词，作为一个整体匹配。
+     */
+    @Test
+    public void matchPhrase() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchPhraseQuery("address", "mill road"));
+        execute("match_phrase 短语匹配 address=mill road", sourceBuilder);
+    }
+
+    /**
+     * GET bank/_search { "query": {"multi_match": {"query":"mill",
+     *                    "fields":["state","address"]}} }
+     */
+    @Test
+    public void multiMatch() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.multiMatchQuery("mill", "state", "address"));
+        execute("multi_match 多字段匹配 mill", sourceBuilder);
+    }
+
+    // ------------------------------------------------------------------
+    // 二、bool 复合查询
+    // ------------------------------------------------------------------
+
+    /**
+     * bool must：address 含 mill 且 gender 为 M。
+     */
+    @Test
+    public void boolMust() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.boolQuery()
+                .must(QueryBuilders.matchQuery("address", "mill"))
+                .must(QueryBuilders.matchQuery("gender", "M")));
+        execute("bool must 两个条件同时满足", sourceBuilder);
+    }
+
+    /**
+     * bool must + should：在满足 must 的基础上，address 含 lane 的得分更高。
+     */
+    @Test
+    public void boolMustShould() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.boolQuery()
+                .must(QueryBuilders.matchQuery("address", "mill"))
+                .must(QueryBuilders.matchQuery("gender", "M"))
+                .should(QueryBuilders.matchQuery("address", "lane")));
+        execute("bool must + should 提高相关性得分", sourceBuilder);
+    }
+
+    /**
+     * bool must + should + must_not：email 不能包含 baluba.com。
+     */
+    @Test
+    public void boolMustShouldMustNot() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.boolQuery()
+                .must(QueryBuilders.matchQuery("address", "mill"))
+                .must(QueryBuilders.matchQuery("gender", "M"))
+                .should(QueryBuilders.matchQuery("address", "lane"))
+                .mustNot(QueryBuilders.matchQuery("email", "baluba.com")));
+        execute("bool must + should + must_not", sourceBuilder);
+    }
+
+    /**
+     * bool must + filter：过滤 balance 在 10000~20000 之间，不参与算分。
+     */
+    @Test
+    public void boolFilterRange() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.boolQuery()
+                .must(QueryBuilders.matchQuery("address", "mill"))
+                .filter(QueryBuilders.rangeQuery("balance").gte(10000).lte(20000)));
+        execute("bool must + filter range 区间过滤", sourceBuilder);
+    }
+
+    /**
+     * term：非 text 字段精确匹配 age=28，配合 match 查询 address。
+     */
+    @Test
+    public void termAndMatch() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.boolQuery()
+                .must(QueryBuilders.termQuery("age", "28"))
+                .must(QueryBuilders.matchQuery("address", "990 Mill Road")));
+        execute("term 精确匹配 age=28 + match address", sourceBuilder);
+    }
+
+    // ------------------------------------------------------------------
+    // 三、aggregations 聚合
+    // ------------------------------------------------------------------
+
+    /**
+     * 搜索 address 含 mill 的人的年龄分布和平均年龄，不显示详情（size=0）。
+     */
+    @Test
+    public void aggregations() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchQuery("address", "mill"));
+        sourceBuilder.aggregation(AggregationBuilders.terms("group_by_state").field("age"));
+        sourceBuilder.aggregation(AggregationBuilders.avg("avg_age").field("age"));
+        sourceBuilder.size(0);
+
+        SearchResponse response = execute("聚合：年龄分布 + 平均年龄（size=0）", sourceBuilder);
+
+        Terms ageTerms = response.getAggregations().get("group_by_state");
+        for (Terms.Bucket bucket : ageTerms.getBuckets()) {
+            System.out.println("年龄 " + bucket.getKeyAsString() + " -> " + bucket.getDocCount() + " 人");
+        }
+        Avg avgAge = response.getAggregations().get("avg_age");
+        System.out.println("平均年龄：" + avgAge.getValue());
+    }
+
+    /**
+     * 复杂聚合 1：按年龄聚合，并求每个年龄段的平均薪资。
+     */
+    @Test
+    public void nestedAggregationAvgSalary() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchAllQuery());
+        TermsAggregationBuilder ageAgg = AggregationBuilders.terms("age_avg")
+                .field("age")
+                .size(1000)
+                .subAggregation(AggregationBuilders.avg("banlances_avg").field("balance"));
+        sourceBuilder.aggregation(ageAgg);
+
+        SearchResponse response = execute("嵌套聚合：每个年龄段的平均薪资", sourceBuilder);
+
+        Terms ages = response.getAggregations().get("age_avg");
+        for (Terms.Bucket ageBucket : ages.getBuckets()) {
+            Avg avg = ageBucket.getAggregations().get("banlances_avg");
+            System.out.println("年龄 " + ageBucket.getKeyAsString() + " 平均薪资：" + avg.getValue());
+        }
+    }
+
+    /**
+     * 复杂聚合 2：查出所有年龄分布，以及各年龄段中 M/F 的平均薪资和总体平均薪资。
+     */
+    @Test
+    public void nestedAggregationByGender() throws IOException {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+        sourceBuilder.query(QueryBuilders.matchAllQuery());
+        sourceBuilder.size(1000);
+
+        TermsAggregationBuilder genderAgg = AggregationBuilders.terms("gender_agg")
+                .field("gender.keyword")
+                .size(100)
+                .subAggregation(AggregationBuilders.avg("balance_avg").field("balance"));
+        TermsAggregationBuilder ageAgg = AggregationBuilders.terms("age_agg")
+                .field("age")
+                .size(100)
+                .subAggregation(genderAgg)
+                .subAggregation(AggregationBuilders.avg("balance_avg").field("balance"));
+        sourceBuilder.aggregation(ageAgg);
+
+        SearchResponse response = execute("嵌套聚合：各年龄段按性别统计平均薪资", sourceBuilder);
+
+        Terms ages = response.getAggregations().get("age_agg");
+        for (Terms.Bucket ageBucket : ages.getBuckets()) {
+            Avg overallAvg = ageBucket.getAggregations().get("balance_avg");
+            System.out.println("年龄 " + ageBucket.getKeyAsString() + " 总体平均薪资：" + overallAvg.getValue());
+            Terms genders = ageBucket.getAggregations().get("gender_agg");
+            for (Terms.Bucket genderBucket : genders.getBuckets()) {
+                Avg genderAvg = genderBucket.getAggregations().get("balance_avg");
+                System.out.println("  " + genderBucket.getKeyAsString() + " 平均薪资：" + genderAvg.getValue());
+            }
+        }
+    }
+
+    /**
+     * 执行检索并打印 DSL、命中数与前几条结果。
+     */
+    private SearchResponse execute(String title, SearchSourceBuilder sourceBuilder) throws IOException {
+        SearchRequest searchRequest = new SearchRequest("bank");
         searchRequest.source(sourceBuilder);
 
         SearchResponse response = client.search(searchRequest, GulimallElasticSearchConfig.COMMON_OPTIONS);
-        System.out.println(response);
 
-        for (SearchHit hit : response.getHits().getHits()) {
-            Account account = JSON.parseObject(hit.getSourceAsString(), Account.class);
-            System.out.println(account);
+        System.out.println("===== " + title + " =====");
+        System.out.println("DSL: " + sourceBuilder);
+        System.out.println("命中数：" + response.getHits().getTotalHits().value);
+        SearchHit[] hits = response.getHits().getHits();
+        int show = Math.min(hits.length, 5);
+        for (int i = 0; i < show; i++) {
+            System.out.println("  " + hits[i].getSourceAsString());
         }
+        if (hits.length > show) {
+            System.out.println("  ... 其余 " + (hits.length - show) + " 条省略");
+        }
+        System.out.println();
+        return response;
     }
 
     @Data

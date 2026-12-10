@@ -16,5 +16,9 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
 
+    <!-- 修改 SPU 发布状态 -->
+    <update id="updateSpuStatus">
+        UPDATE pms_spu_info SET publish_status = #{status}, update_time = NOW() WHERE id = #{spuId}
+    </update>
 
 </mapper>

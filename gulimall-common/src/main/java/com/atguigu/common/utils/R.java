@@ -8,6 +8,8 @@
 
 package com.atguigu.common.utils;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.TypeReference;
 import org.apache.http.HttpStatus;
 
 import java.util.HashMap;
@@ -67,5 +69,23 @@ public class R extends HashMap<String, Object> {
 	 */
 	public Integer getCode() {
 		return (Integer) this.get("code");
+	}
+
+	/**
+	 * 设置响应数据
+	 */
+	public R setData(Object data) {
+		put("data", data);
+		return this;
+	}
+
+	/**
+	 * 将响应中的 data（默认反序列化为 Map）按指定泛型类型解析。
+	 * 远程调用的返回值经过 Feign 解码后丢失了泛型信息，需借助 fastjson 的 TypeReference 还原。
+	 */
+	public <T> T getData(TypeReference<T> typeReference) {
+		Object data = get("data");
+		String jsonString = JSON.toJSONString(data);
+		return JSON.parseObject(jsonString, typeReference);
 	}
 }

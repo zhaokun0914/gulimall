@@ -17,4 +17,9 @@
         update wms_ware_sku set stock = stock + #{skuNum} where sku_id = #{skuId} and ware_id = #{wareId}
     </update>
 
+    <!-- 查询某个 sku 的可用库存：各仓库库存之和减去锁定库存 -->
+    <select id="getSkuStock" resultType="java.lang.Long">
+        SELECT SUM(stock - stock_locked) FROM wms_ware_sku WHERE sku_id = #{skuId}
+    </select>
+
 </mapper>

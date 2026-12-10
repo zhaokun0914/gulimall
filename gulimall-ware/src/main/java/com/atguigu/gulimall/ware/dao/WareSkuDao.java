@@ -20,4 +20,9 @@ public interface WareSkuDao extends BaseMapper<WareSkuEntity> {
      */
     void addStock(@Param("skuId") Long skuId, @Param("wareId") Long wareId, @Param("skuNum") Integer skuNum);
 
+    /**
+     * 查询某个 sku 的可用库存（各仓库库存之和减去锁定库存）
+     */
+    Long getSkuStock(@Param("skuId") Long skuId);
+
 }

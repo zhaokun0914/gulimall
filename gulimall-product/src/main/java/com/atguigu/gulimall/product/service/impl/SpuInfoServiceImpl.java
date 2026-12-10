@@ -1,5 +1,7 @@
 package com.atguigu.gulimall.product.service.impl;
 
+import com.alibaba.fastjson.TypeReference;
+import com.atguigu.common.to.SkuHasStockVo;
 import com.atguigu.common.to.SkuReductionTo;
 import com.atguigu.common.to.SpuBoundTo;
 import com.atguigu.common.to.es.SkuEsModel;
@@ -17,6 +19,7 @@ import com.atguigu.gulimall.product.entity.SkuSaleAttrValueEntity;
 import com.atguigu.gulimall.product.entity.SpuInfoDescEntity;
 import com.atguigu.gulimall.product.entity.SpuInfoEntity;
 import com.atguigu.gulimall.product.feign.CouponFeignService;
+import com.atguigu.gulimall.product.feign.WareFeignService;
 import com.atguigu.gulimall.product.service.*;
 import com.atguigu.gulimall.product.vo.*;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -60,6 +63,8 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
     private BrandService brandService;
     @Autowired
     private CategoryService categoryService;
+    @Autowired
+    private WareFeignService wareFeignService;
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {
@@ -236,31 +241,33 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
         //1、查出当前 spuId 对应的所有 sku 信息
         List<SkuInfoEntity> skus = skuInfoService.getSkusBySpuId(spuId);
 
-        //2、查出当前 spu 的规格参数中可被检索（search_type = 1）的属性，构造 ES 属性列表
-        List<ProductAttrValueEntity> baseAttrs = productAttrValueService.baseAttrListForSpu(spuId);
-        List<Long> attrIds = baseAttrs.stream()
-                .map(ProductAttrValueEntity::getAttrId)
-                .collect(Collectors.toList());
-        List<Long> searchAttrIds = attrService.selectSearchAttrIds(attrIds);
-        Set<Long> searchAttrIdSet = new HashSet<>(searchAttrIds);
-        List<SkuEsModel.Attrs> attrsList = baseAttrs.stream()
-                .filter(item -> searchAttrIdSet.contains(item.getAttrId()))
-                .map(item -> {
-                    SkuEsModel.Attrs attr = new SkuEsModel.Attrs();
-                    BeanUtils.copyProperties(item, attr);
-                    return attr;
-                })
-                .collect(Collectors.toList());
+        //2、【P131】构造 sku 可被检索的规格属性（SPU 下所有 SKU 共用，查一次即可）
+        List<SkuEsModel.Attrs> attrsList = buildSearchAttrs(spuId);
 
-        //3、封装每个 sku 的 ES 基本数据
+        //3、远程调用库存服务查询 sku 是否有库存，调用失败时默认有库存
+        Map<Long, Boolean> stockMap = null;
+        try {
+            List<Long> skuIdList = skus.stream()
+                    .map(SkuInfoEntity::getSkuId)
+                    .collect(Collectors.toList());
+            R r = wareFeignService.getSkuHasStock(skuIdList);
+            TypeReference<List<SkuHasStockVo>> typeReference = new TypeReference<List<SkuHasStockVo>>() {};
+            stockMap = r.getData(typeReference).stream()
+                    .collect(Collectors.toMap(SkuHasStockVo::getSkuId, SkuHasStockVo::getHasStock));
+        } catch (Exception e) {
+            log.error("远程调用库存服务查询库存异常", e);
+        }
+        Map<Long, Boolean> finalStockMap = stockMap;
+
+        //4、封装每个 sku 的 ES 基本数据
         List<SkuEsModel> skuEsModels = skus.stream().map(sku -> {
             SkuEsModel esModel = new SkuEsModel();
             BeanUtils.copyProperties(sku, esModel);
             esModel.setSkuPrice(sku.getPrice());
             esModel.setSkuImg(sku.getSkuDefaultImg());
 
-            //TODO P131 远程调用库存服务查询是否有库存，调用失败时默认有库存
-            esModel.setHasStock(true);
+            // 设置库存信息（远程调用失败或结果缺失时默认有库存）
+            esModel.setHasStock(finalStockMap == null || finalStockMap.getOrDefault(sku.getSkuId(), true));
             //TODO 热度评分，新产品默认 0
             esModel.setHotScore(0L);
 
@@ -275,7 +282,30 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
             return esModel;
         }).collect(Collectors.toList());
 
-        //TODO P132 远程调用 search 服务，将数据保存到 ES
+        //TODO 远程调用 search 服务，将数据保存到 ES
+    }
+
+    /**
+     * 构造 SKU 可被检索的规格属性：
+     * 1、从 pms_product_attr_value 查出当前 spu 的所有规格参数；
+     * 2、从 pms_attr 筛选出 search_type = 1 的可检索属性 id；
+     * 3、过滤并封装成 ES 所需的属性模型。
+     */
+    private List<SkuEsModel.Attrs> buildSearchAttrs(Long spuId) {
+        List<ProductAttrValueEntity> baseAttrs = productAttrValueService.baseAttrListForSpu(spuId);
+        List<Long> attrIds = baseAttrs.stream()
+                .map(ProductAttrValueEntity::getAttrId)
+                .collect(Collectors.toList());
+        List<Long> searchAttrIds = attrService.selectSearchAttrIds(attrIds);
+        Set<Long> searchAttrIdSet = new HashSet<>(searchAttrIds);
+        return baseAttrs.stream()
+                .filter(item -> searchAttrIdSet.contains(item.getAttrId()))
+                .map(item -> {
+                    SkuEsModel.Attrs attr = new SkuEsModel.Attrs();
+                    BeanUtils.copyProperties(item, attr);
+                    return attr;
+                })
+                .collect(Collectors.toList());
     }
 
 }

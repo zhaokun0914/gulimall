@@ -55,5 +55,10 @@ public interface AttrService extends IService<AttrEntity> {
      * 查询属性分组可以关联的属性（同分类下还未被其他分组关联的基本属性）
      */
     PageUtils getNoRelationAttr(Map<String, Object> params, Long attrgroupId);
+
+    /**
+     * 从给定的属性 id 中筛选出需要检索的属性 id
+     */
+    List<Long> selectSearchAttrIds(List<Long> attrIds);
 }
 

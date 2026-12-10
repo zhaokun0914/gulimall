@@ -30,5 +30,10 @@ public interface SpuInfoService extends IService<SpuInfoEntity> {
     void saveSpuInfo(SpuSaveVo vo);
 
     void saveBaseSpuInfo(SpuInfoEntity infoEntity);
+
+    /**
+     * 商品上架：构造 SKU 的 ES 基本数据
+     */
+    void up(Long spuId);
 }
 

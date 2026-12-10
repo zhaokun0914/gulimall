@@ -52,3 +52,4 @@ __pycache__/
 /STARTUP.md
 /docker/
 /renren-fast-vue/node_modules/
+/.codebuddy/

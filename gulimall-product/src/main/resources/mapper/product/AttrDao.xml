@@ -17,5 +17,13 @@
         <result property="showDesc" column="show_desc"/>
     </resultMap>
 
+    <!-- 查询可被检索的属性 id -->
+    <select id="selectSearchAttrIds" resultType="java.lang.Long">
+        SELECT attr_id FROM pms_attr
+        WHERE search_type = 1 AND attr_id IN
+        <foreach collection="attrIds" item="attrId" open="(" separator="," close=")">
+            #{attrId}
+        </foreach>
+    </select>
 
 </mapper>

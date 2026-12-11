@@ -3,6 +3,7 @@ package com.atguigu.gulimall.product.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.product.entity.CategoryEntity;
+import com.atguigu.gulimall.product.vo.Catelog2Vo;
 
 import java.util.List;
 import java.util.Map;
@@ -36,5 +37,10 @@ public interface CategoryService extends IService<CategoryEntity> {
      * 查询所有一级分类
      */
     List<CategoryEntity> getLevel1Categorys();
+
+    /**
+     * 查询首页二、三级分类数据，按一级分类 id 分组
+     */
+    Map<String, List<Catelog2Vo>> getCatalogJson();
 }
 

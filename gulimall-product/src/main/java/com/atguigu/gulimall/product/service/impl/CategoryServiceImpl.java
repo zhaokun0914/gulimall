@@ -6,6 +6,7 @@ import com.atguigu.gulimall.product.dao.CategoryDao;
 import com.atguigu.gulimall.product.entity.CategoryEntity;
 import com.atguigu.gulimall.product.service.CategoryBrandRelationService;
 import com.atguigu.gulimall.product.service.CategoryService;
+import com.atguigu.gulimall.product.vo.Catelog2Vo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -91,6 +92,53 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
     @Override
     public List<CategoryEntity> getLevel1Categorys() {
         return baseMapper.selectList(new QueryWrapper<CategoryEntity>().eq("parent_cid", 0));
+    }
+
+    /**
+     * 查询首页二、三级分类数据，按一级分类 id 分组
+     */
+    @Override
+    public Map<String, List<Catelog2Vo>> getCatalogJson() {
+        // 一次性查出所有分类并按父 id 分组，后面逐级组装时无需重复查库
+        Map<Long, List<CategoryEntity>> childrenByParentId = baseMapper.selectList(null).stream()
+                .collect(Collectors.groupingBy(CategoryEntity::getParentCid));
+
+        // 按一级分类 id 分组，每级只需要调用一个语义明确的组装方法
+        return getLevel1Categorys().stream().collect(Collectors.toMap(
+                level1 -> level1.getCatId().toString(),
+                level1 -> buildLevel2Vos(level1, childrenByParentId)
+        ));
+    }
+
+    /** 组装某个一级分类下的所有二级分类 */
+    private List<Catelog2Vo> buildLevel2Vos(CategoryEntity level1,
+                                            Map<Long, List<CategoryEntity>> childrenByParentId) {
+        return childrenOf(level1, childrenByParentId).stream()
+                .map(level2 -> buildLevel2Vo(level1, level2, childrenByParentId))
+                .collect(Collectors.toList());
+    }
+
+    /** 组装单个二级分类，并带上它的三级分类 */
+    private Catelog2Vo buildLevel2Vo(CategoryEntity level1, CategoryEntity level2,
+                                     Map<Long, List<CategoryEntity>> childrenByParentId) {
+        Catelog2Vo vo = new Catelog2Vo(level1.getCatId().toString(), null,
+                level2.getCatId().toString(), level2.getName());
+        vo.setCatalog3List(childrenOf(level2, childrenByParentId).stream()
+                .map(level3 -> buildLevel3Vo(level2, level3))
+                .collect(Collectors.toList()));
+        return vo;
+    }
+
+    /** 组装单个三级分类 */
+    private Catelog2Vo.Catelog3Vo buildLevel3Vo(CategoryEntity level2, CategoryEntity level3) {
+        return new Catelog2Vo.Catelog3Vo(level2.getCatId().toString(),
+                level3.getCatId().toString(), level3.getName());
+    }
+
+    /** 取子分类，没有子分类时返回空列表，避免 null 判断 */
+    private List<CategoryEntity> childrenOf(CategoryEntity parent,
+                                            Map<Long, List<CategoryEntity>> childrenByParentId) {
+        return childrenByParentId.getOrDefault(parent.getCatId(), Collections.emptyList());
     }
 
     //递归查找所有菜单的子菜单

@@ -31,5 +31,10 @@ public interface CategoryService extends IService<CategoryEntity> {
     void updateCascade(CategoryEntity category);
 
     Integer removeMenusByIds(List<Long> list);
+
+    /**
+     * 查询所有一级分类
+     */
+    List<CategoryEntity> getLevel1Categorys();
 }
 

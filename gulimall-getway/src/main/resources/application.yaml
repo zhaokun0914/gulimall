@@ -55,5 +55,12 @@ spring:
             - Path=/api/**
           filters:
             - RewritePath=/api/(?<segment>.*),/renren-fast/$\{segment}
+
+        - id: gulimall_host
+          uri: lb://gulimall-product
+          predicates:
+           - Host=**.gulimall.com,gulimall.com
 server:
   port: 88
+  # 让网关识别 nginx 转发的 X-Forwarded-* 头，拿到真实客户端 IP / 协议
+  use-forward-headers: true

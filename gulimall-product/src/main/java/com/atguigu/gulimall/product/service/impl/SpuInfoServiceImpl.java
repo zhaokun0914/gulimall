@@ -245,7 +245,7 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
         //1、查出当前 spuId 对应的所有 sku 信息
         List<SkuInfoEntity> skus = skuInfoService.getSkusBySpuId(spuId);
 
-        //2、【P131】构造 sku 可被检索的规格属性（SPU 下所有 SKU 共用，查一次即可）
+        //2、构造 sku 可被检索的规格属性（SPU 下所有 SKU 共用，查一次即可）
         List<SkuEsModel.Attrs> attrsList = buildSearchAttrs(spuId);
 
         //3、远程调用库存服务查询 sku 是否有库存，调用失败时默认有库存
@@ -293,7 +293,7 @@ public class SpuInfoServiceImpl extends ServiceImpl<SpuInfoDao, SpuInfoEntity> i
             baseMapper.updateSpuStatus(spuId, ProductConstant.StatusEnum.SPU_UP.getCode());
         } else {
             //TODO 远程调用失败：重复调用、接口幂等性、重试机制
-            log.error("商品上架失败：调用 search 服务异常，spuId=" + spuId);
+            log.error("商品上架失败：调用 search 服务异常，spuId=" + spuId + "，响应：" + r);
         }
     }
 

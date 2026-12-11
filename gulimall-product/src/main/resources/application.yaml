@@ -5,6 +5,8 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss # 统一时间格式，避免返回 ISO 时间戳
     time-zone: GMT+8
+  thymeleaf:
+    cache: false # 开发期关闭页面缓存，实时看到改动
   datasource:
     username: root
     password: root

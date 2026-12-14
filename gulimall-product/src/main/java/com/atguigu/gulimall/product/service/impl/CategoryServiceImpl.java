@@ -1,5 +1,7 @@
 package com.atguigu.gulimall.product.service.impl;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.TypeReference;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.common.utils.Query;
 import com.atguigu.gulimall.product.dao.CategoryDao;
@@ -11,14 +13,16 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 
@@ -27,6 +31,9 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
 
     @Autowired
     private CategoryBrandRelationService categoryBrandRelationService;
+
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {
@@ -99,6 +106,74 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
      */
     @Override
     public Map<String, List<Catelog2Vo>> getCatalogJson() {
+        // 1. 从缓存中取 json 字符串
+        String catalogJson = stringRedisTemplate.opsForValue().get("catalogJson");
+        if (!StringUtils.isEmpty(catalogJson)) {
+            // 缓存命中：反序列化为对象返回
+            return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
+        }
+        System.out.println("缓存没命中...将要查询数据库");
+        // 2. 缓存未命中：用分布式锁查数据库并回填缓存（单机版可改用 getCatalogJsonFromDbWithLocalLock()）
+        return getCatalogJsonFromDbWithRedisLock();
+    }
+
+    /**
+     * 分布式锁：基于 Redis setnx 抢锁，只有抢到锁的请求才查库并回填缓存，
+     * 没抢到的自旋等待重试，避免集群部署下本地锁 synchronized 失效导致的缓存击穿。
+     */
+    private Map<String, List<Catelog2Vo>> getCatalogJsonFromDbWithRedisLock() {
+        String uuid = UUID.randomUUID().toString();
+        ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
+        // 1. 占坑：setnx，只有一个请求能设置成功
+        Boolean locked = ops.setIfAbsent("lock", uuid, 300, TimeUnit.SECONDS);
+        if (Boolean.TRUE.equals(locked)) {
+            System.out.println("获取分布式锁成功...");
+            // 2. 设置过期时间，必须和加锁是同步的，原子的
+            // 双重检查：等待锁期间可能已有请求回填了缓存，避免重复查库
+            String catalogJson = ops.get("catalogJson");
+            if (!StringUtils.isEmpty(catalogJson)) {
+                return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
+            }
+            try {
+                // 查数据库并写入缓存，均在锁内完成
+                Map<String, List<Catelog2Vo>> catalogJsonFromDb = getCatalogJsonFromDb();
+                ops.set("catalogJson", JSON.toJSONString(catalogJsonFromDb));
+                return catalogJsonFromDb;
+            } finally {
+                String lua = "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end";
+                // 3. 释放锁也必须是同步的，原子的
+                stringRedisTemplate.execute(new DefaultRedisScript<>(lua, Long.class), Collections.singletonList("lock"), uuid);
+            }
+        }
+        System.out.println("获取分布式锁失败...等待重试");
+        // 2. 没抢到锁：休眠 100ms 后自旋重试
+        try {
+            Thread.sleep(100);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+        return getCatalogJsonFromDbWithRedisLock();
+    }
+
+    /**
+     * 本地锁版本：单机部署时用 synchronized 保证只有一个线程查库并回填缓存。
+     * 集群部署下每个实例各持一把锁、互不干扰，仍会击穿数据库，故默认使用 Redis 分布式锁版本。
+     */
+    private Map<String, List<Catelog2Vo>> getCatalogJsonFromDbWithLocalLock() {
+        synchronized (this) {
+            // 双重检查：等待锁期间可能已有线程回填了缓存，避免重复查库
+            String catalogJson = stringRedisTemplate.opsForValue().get("catalogJson");
+            if (!StringUtils.isEmpty(catalogJson)) {
+                return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
+            }
+            Map<String, List<Catelog2Vo>> catalogJsonFromDb = getCatalogJsonFromDb();
+            stringRedisTemplate.opsForValue().set("catalogJson", JSON.toJSONString(catalogJsonFromDb));
+            return catalogJsonFromDb;
+        }
+    }
+
+    /** 真正查询数据库并组装三级分类数据 */
+    private Map<String, List<Catelog2Vo>> getCatalogJsonFromDb() {
         System.out.println("查数据库");
         // 一次性查出所有分类并按父 id 分组，后面逐级组装时无需重复查库
         Map<Long, List<CategoryEntity>> childrenByParentId = baseMapper.selectList(null).stream()

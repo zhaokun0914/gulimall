@@ -63,4 +63,4 @@ spring:
 server:
   port: 88
   # 让网关识别 nginx 转发的 X-Forwarded-* 头，拿到真实客户端 IP / 协议
-  use-forward-headers: true
+  forward-headers-strategy: NATIVE

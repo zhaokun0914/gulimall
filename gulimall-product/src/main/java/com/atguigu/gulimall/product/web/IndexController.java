@@ -50,11 +50,19 @@ public class IndexController {
         // 缓存中存放的是 json 字符串
         String catalogJson = ops.get("catalogJson");
         if (StringUtils.isEmpty(catalogJson)) {
-            // 缓存未命中：查数据库，并把对象序列化为 json 放入缓存
-            Map<String, List<Catelog2Vo>> catalogJsonFromDb = categoryService.getCatalogJson();
-            ops.set("catalogJson", JSON.toJSONString(catalogJsonFromDb));
-            return catalogJsonFromDb;
+            synchronized (this) {
+                System.out.println("缓存不命中...查询数据库...");
+                // 缓存中存放的是 json 字符串
+                catalogJson = ops.get("catalogJson");
+                if (StringUtils.isEmpty(catalogJson)) {
+                    // 缓存未命中：查数据库，并把对象序列化为 json 放入缓存
+                    Map<String, List<Catelog2Vo>> catalogJsonFromDb = categoryService.getCatalogJson();
+                    ops.set("catalogJson", JSON.toJSONString(catalogJsonFromDb));
+                    return catalogJsonFromDb;
+                }
+            }
         }
+        System.out.println("缓存命中...直接返回...");
         // 缓存命中：将 json 反序列化为对象返回
         return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
     }

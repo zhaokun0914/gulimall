@@ -99,6 +99,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
      */
     @Override
     public Map<String, List<Catelog2Vo>> getCatalogJson() {
+        System.out.println("查数据库");
         // 一次性查出所有分类并按父 id 分组，后面逐级组装时无需重复查库
         Map<Long, List<CategoryEntity>> childrenByParentId = baseMapper.selectList(null).stream()
                 .collect(Collectors.groupingBy(CategoryEntity::getParentCid));

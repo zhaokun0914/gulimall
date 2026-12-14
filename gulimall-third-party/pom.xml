@@ -56,6 +56,8 @@
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alicloud-oss</artifactId>
+            <!-- Alibaba 2.2.x 的 BOM 已不再管理该 starter，显式固定最后兼容版本 -->
+            <version>2.1.0.RELEASE</version>
         </dependency>
     </dependencies>
 

@@ -43,6 +43,12 @@
             <version>2.6</version>
         </dependency>
 
+        <!-- Boot 2.3 不再传递引入 commons-lang3，部分 Service 仍在使用 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>mysql</groupId>
             <artifactId>mysql-connector-java</artifactId>

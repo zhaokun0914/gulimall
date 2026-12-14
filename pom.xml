@@ -51,6 +51,14 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- SCA 2.2.x 已将 OSS starter 拆到独立的 aliyun-spring-boot 项目 -->
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>aliyun-spring-boot-dependencies</artifactId>
+                <version>1.0.0</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>com.atguigu.gulimall</groupId>
                 <artifactId>gulimall-common</artifactId>

@@ -21,13 +21,13 @@ public class OssController {
     @Autowired
     private OSS ossClient;
 
-    @Value("${spring.cloud.alicloud.oss.endpoint}")
+    @Value("${alibaba.cloud.oss.endpoint}")
     private String endpoint;
 
-    @Value("${spring.cloud.alicloud.oss.bucket}")
+    @Value("${alibaba.cloud.oss.bucket}")
     private String bucket;
 
-    @Value("${spring.cloud.alicloud.access-key}")
+    @Value("${alibaba.cloud.access-key}")
     private String accessKey;
 
     /**

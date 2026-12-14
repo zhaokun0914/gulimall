@@ -1,5 +1,7 @@
 package com.atguigu.gulimall.product.web;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.TypeReference;
 import com.atguigu.gulimall.product.entity.CategoryEntity;
 import com.atguigu.gulimall.product.service.CategoryService;
 import com.atguigu.gulimall.product.vo.Catelog2Vo;
@@ -8,6 +10,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -43,7 +46,17 @@ public class IndexController {
     @ResponseBody
     @GetMapping("/index/json/catalog.json")
     public Map<String, List<Catelog2Vo>> getCatalogJson() {
-        return categoryService.getCatalogJson();
+        ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
+        // 缓存中存放的是 json 字符串
+        String catalogJson = ops.get("catalogJson");
+        if (StringUtils.isEmpty(catalogJson)) {
+            // 缓存未命中：查数据库，并把对象序列化为 json 放入缓存
+            Map<String, List<Catelog2Vo>> catalogJsonFromDb = categoryService.getCatalogJson();
+            ops.set("catalogJson", JSON.toJSONString(catalogJsonFromDb));
+            return catalogJsonFromDb;
+        }
+        // 缓存命中：将 json 反序列化为对象返回
+        return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
     }
 
     @ResponseBody

@@ -4,6 +4,8 @@ import com.atguigu.gulimall.product.entity.CategoryEntity;
 import com.atguigu.gulimall.product.service.CategoryService;
 import com.atguigu.gulimall.product.vo.Catelog2Vo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * 商城首页页面跳转
@@ -20,6 +23,9 @@ public class IndexController {
 
     @Autowired
     private CategoryService categoryService;
+
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
 
     /**
      * 首页：查询一级分类供左侧导航栏渲染
@@ -38,5 +44,16 @@ public class IndexController {
     @GetMapping("/index/json/catalog.json")
     public Map<String, List<Catelog2Vo>> getCatalogJson() {
         return categoryService.getCatalogJson();
+    }
+
+    @ResponseBody
+    @GetMapping({"/hello"})
+    public String hello() {
+        ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
+        // 保存数据
+        ops.set("hello", "world_" + UUID.randomUUID().toString());
+        // 查询数据
+        System.out.println("之前保存的数据：" + ops.get("hello"));
+        return "hello";
     }
 }

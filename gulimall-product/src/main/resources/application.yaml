@@ -9,6 +9,8 @@ spring:
     cache: false # 开发期关闭页面缓存，实时看到改动
   cache:
     type: redis # 使用 Redis 作为 Spring Cache 的缓存实现
+    redis:
+      time-to-live: 3600000 # 缓存存活时间，单位毫秒（1 小时），避免永久缓存脏数据
   datasource:
     username: root
     password: root

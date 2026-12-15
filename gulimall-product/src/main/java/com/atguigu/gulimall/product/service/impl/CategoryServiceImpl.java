@@ -102,7 +102,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
      * 查询所有一级分类。
      * 使用 Spring Cache：结果放入 category 缓存分区，缓存命中时方法不再执行。
      */
-    @Cacheable(value = "category")
+    @Cacheable(cacheNames = {"category"}, key = "'level1Categorys'")
     @Override
     public List<CategoryEntity> getLevel1Categorys() {
         System.out.println("getLevel1Categorys 查询数据库...");

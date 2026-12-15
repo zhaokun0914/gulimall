@@ -5,6 +5,7 @@ import com.atguigu.gulimall.product.service.CategoryService;
 import com.atguigu.gulimall.product.vo.Catelog2Vo;
 import org.redisson.api.RLock;
 import org.redisson.api.RReadWriteLock;
+import org.redisson.api.RSemaphore;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -116,5 +117,32 @@ public class IndexController {
             rLock.unlock();
         }
         return s;
+    }
+
+    /**
+     * 车库停车（信号量）：假设 3 个车位，占一个车位减一，开走释放一个加一。
+     * 信号量也可用作分布式限流。
+     */
+    @ResponseBody
+    @GetMapping("/park")
+    public String park() throws InterruptedException {
+        RSemaphore park = redissonClient.getSemaphore("park");
+        // 初始化 3 个车位（trySetPermits 幂等，已存在则不覆盖）
+        park.trySetPermits(3);
+        // 获取一个信号（占一个车位），阻塞式：无空位则一直等待
+        park.acquire();
+        return "ok";
+    }
+
+    /**
+     * 车开走：释放一个车位。
+     */
+    @ResponseBody
+    @GetMapping("/go")
+    public String go() {
+        RSemaphore park = redissonClient.getSemaphore("park");
+        // 释放一个信号（释放一个车位）
+        park.release();
+        return "ok";
     }
 }

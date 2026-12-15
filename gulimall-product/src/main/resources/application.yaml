@@ -7,6 +7,8 @@ spring:
     time-zone: GMT+8
   thymeleaf:
     cache: false # 开发期关闭页面缓存，实时看到改动
+  cache:
+    type: redis # 使用 Redis 作为 Spring Cache 的缓存实现
   datasource:
     username: root
     password: root

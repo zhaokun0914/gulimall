@@ -3,6 +3,9 @@ package com.atguigu.gulimall.product.web;
 import com.atguigu.gulimall.product.entity.CategoryEntity;
 import com.atguigu.gulimall.product.service.CategoryService;
 import com.atguigu.gulimall.product.vo.Catelog2Vo;
+import org.redisson.api.RLock;
+import org.redisson.api.RReadWriteLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 商城首页页面跳转
@@ -26,6 +30,9 @@ public class IndexController {
 
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
+
+    @Autowired
+    private RedissonClient redissonClient;
 
     /**
      * 首页：查询一级分类供左侧导航栏渲染
@@ -56,5 +63,54 @@ public class IndexController {
         // 查询数据
         System.out.println("之前保存的数据：" + ops.get("hello"));
         return "hello";
+    }
+
+    /**
+     * 写数据加写锁：写锁是排它锁（互斥锁），写锁未释放期间读锁、写锁都必须等待，
+     * 保证并发读到的始终是最新数据。
+     */
+    @ResponseBody
+    @GetMapping("/write")
+    public String writeValue() {
+        String s = "";
+        RReadWriteLock readWriteLock = redissonClient.getReadWriteLock("rw-lock");
+        // 1. 改数据加写锁
+        RLock wLock = readWriteLock.writeLock();
+        try {
+            wLock.lock();
+            s = UUID.randomUUID().toString();
+            ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
+            ops.set("writeValue", s);
+            TimeUnit.SECONDS.sleep(10);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        } finally {
+            wLock.unlock();
+        }
+        return s;
+    }
+
+    /**
+     * 读数据加读锁：读锁是共享锁，读+读并发不互斥；
+     * 写锁存在时读锁阻塞，直到写锁释放。
+     */
+    @ResponseBody
+    @GetMapping("/read")
+    public String readValue() {
+        String s = "";
+        RReadWriteLock readWriteLock = redissonClient.getReadWriteLock("rw-lock");
+        // 2. 读数据加读锁
+        RLock rLock = readWriteLock.readLock();
+        try {
+            rLock.lock();
+            ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
+            s = ops.get("writeValue");
+            TimeUnit.SECONDS.sleep(10);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        } finally {
+            rLock.unlock();
+        }
+        return s;
     }
 }

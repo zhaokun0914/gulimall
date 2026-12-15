@@ -78,13 +78,15 @@ public class IndexController {
         RLock wLock = readWriteLock.writeLock();
         try {
             wLock.lock();
+            System.out.println("写锁加锁成功..." + Thread.currentThread().getId());
             s = UUID.randomUUID().toString();
             ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
             ops.set("writeValue", s);
-            TimeUnit.SECONDS.sleep(10);
+            TimeUnit.SECONDS.sleep(30);
         } catch (InterruptedException e) {
             e.printStackTrace();
         } finally {
+            System.out.println("写锁释放..." + Thread.currentThread().getId());
             wLock.unlock();
         }
         return s;
@@ -103,12 +105,14 @@ public class IndexController {
         RLock rLock = readWriteLock.readLock();
         try {
             rLock.lock();
+            System.out.println("读锁加锁成功..." + Thread.currentThread().getId());
             ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
             s = ops.get("writeValue");
-            TimeUnit.SECONDS.sleep(10);
+            TimeUnit.SECONDS.sleep(30);
         } catch (InterruptedException e) {
             e.printStackTrace();
         } finally {
+            System.out.println("读锁释放..." + Thread.currentThread().getId());
             rLock.unlock();
         }
         return s;

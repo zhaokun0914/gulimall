@@ -3,6 +3,7 @@ package com.atguigu.gulimall.product.web;
 import com.atguigu.gulimall.product.entity.CategoryEntity;
 import com.atguigu.gulimall.product.service.CategoryService;
 import com.atguigu.gulimall.product.vo.Catelog2Vo;
+import org.redisson.api.RCountDownLatch;
 import org.redisson.api.RLock;
 import org.redisson.api.RReadWriteLock;
 import org.redisson.api.RSemaphore;
@@ -13,6 +14,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.util.List;
@@ -144,5 +146,30 @@ public class IndexController {
         // 释放一个信号（释放一个车位）
         park.release();
         return "ok";
+    }
+
+    /**
+     * 分布式闭锁：模拟放假锁门，5 个班全部走完（计数归零）才能锁大门。
+     */
+    @ResponseBody
+    @GetMapping("/lockDoor")
+    public String lockDoor() throws InterruptedException {
+        RCountDownLatch door = redissonClient.getCountDownLatch("door");
+        door.trySetCount(5);
+        // 等待闭锁完成（计数减到 0）
+        door.await();
+        return "放假了...";
+    }
+
+    /**
+     * 每个班走一个人，计数减 1。
+     */
+    @ResponseBody
+    @GetMapping("/gogogo/{id}")
+    public String gogogo(@PathVariable("id") Long id) {
+        RCountDownLatch door = redissonClient.getCountDownLatch("door");
+        // 计数 -1
+        door.countDown();
+        return id + "班的人都走了...";
     }
 }

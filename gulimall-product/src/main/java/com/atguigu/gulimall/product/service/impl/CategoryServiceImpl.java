@@ -12,6 +12,7 @@ import com.atguigu.gulimall.product.vo.Catelog2Vo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -86,6 +87,11 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
         return paths;
     }
 
+    /**
+     * 修改分类后触发缓存失效模式：清空 category 分区的所有缓存
+     * （一级分类、catalogJson 等），下次查询时主动回源并回填最新数据。
+     */
+    @CacheEvict(value = "category", allEntries = true)
     @Transactional
     @Override
     public void updateCascade(CategoryEntity category) {
@@ -110,19 +116,14 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
     }
 
     /**
-     * 查询首页二、三级分类数据，按一级分类 id 分组
+     * 查询首页二、三级分类数据，按一级分类 id 分组。
+     * 改用 Spring Cache：结果放入 category 分区，key 为方法名，与一级分类缓存一并被失效清除。
      */
+    @Cacheable(value = "category", key = "#root.method.name")
     @Override
     public Map<String, List<Catelog2Vo>> getCatalogJson() {
-        // 1. 从缓存中取 json 字符串
-        String catalogJson = stringRedisTemplate.opsForValue().get("catalogJson");
-        if (!StringUtils.isEmpty(catalogJson)) {
-            // 缓存命中：反序列化为对象返回
-            return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
-        }
-        System.out.println("缓存没命中...将要查询数据库");
-        // 2. 缓存未命中：用 Redisson 分布式锁查数据库并回填缓存（缓存一致性方案）
-        return getCatalogJsonFromDbWithRedissonLock();
+        System.out.println("getCatalogJson 查询数据库...");
+        return getCatalogJsonFromDb();
     }
 
     /**

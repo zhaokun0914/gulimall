@@ -12,11 +12,12 @@ import com.atguigu.gulimall.product.vo.Catelog2Vo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
-import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -34,6 +35,9 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
 
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
+
+    @Autowired
+    private RedissonClient redisson;
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {
@@ -113,8 +117,31 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
             return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
         }
         System.out.println("缓存没命中...将要查询数据库");
-        // 2. 缓存未命中：用分布式锁查数据库并回填缓存（单机版可改用 getCatalogJsonFromDbWithLocalLock()）
-        return getCatalogJsonFromDbWithRedisLock();
+        // 2. 缓存未命中：用 Redisson 分布式锁查数据库并回填缓存（缓存一致性方案）
+        return getCatalogJsonFromDbWithRedissonLock();
+    }
+
+    /**
+     * 用 Redisson 可重入锁替代手写 setnx 锁：
+     * - 锁名按锁的粒度命名（这里只锁 catalogJson 这一份分类数据，不与其他业务共用同一把锁）；
+     * - lock() 阻塞式抢锁，无需自旋，也无需手动续期（看门狗）和 lua 删锁；
+     * - 读数据加读锁、写数据加写锁，可解决缓存一致性中的读写乱序问题。
+     */
+    private Map<String, List<Catelog2Vo>> getCatalogJsonFromDbWithRedissonLock() {
+        RLock lock = redisson.getLock("catalogJson-lock");
+        lock.lock();
+        try {
+            // 双重检查：等待锁期间可能已有请求回填了缓存，避免重复查库
+            String catalogJson = stringRedisTemplate.opsForValue().get("catalogJson");
+            if (!StringUtils.isEmpty(catalogJson)) {
+                return JSON.parseObject(catalogJson, new TypeReference<Map<String, List<Catelog2Vo>>>() {});
+            }
+            Map<String, List<Catelog2Vo>> catalogJsonFromDb = getCatalogJsonFromDb();
+            stringRedisTemplate.opsForValue().set("catalogJson", JSON.toJSONString(catalogJsonFromDb));
+            return catalogJsonFromDb;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**

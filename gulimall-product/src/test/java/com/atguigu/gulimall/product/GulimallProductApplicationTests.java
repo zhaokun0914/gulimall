@@ -3,6 +3,8 @@ package com.atguigu.gulimall.product;
 import com.atguigu.gulimall.product.entity.BrandEntity;
 import com.atguigu.gulimall.product.service.BrandService;
 import org.junit.Test;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,28 @@ public class GulimallProductApplicationTests {
 
     @Autowired
     StringRedisTemplate stringRedisTemplate;
+
+    @Autowired
+    RedissonClient redissonClient;
+
+    /**
+     * 整合 Redisson：验证 RedissonClient 注入成功，并测试可重入锁 lock/unlock。
+     */
+    @Test
+    public void testRedisson() throws InterruptedException {
+        System.out.println("RedissonClient: " + redissonClient);
+        // 只要锁名字相同，拿到的就是同一把锁
+        RLock lock = redissonClient.getLock("my-lock");
+        // 阻塞式加锁，默认 30s，Redisson 自动续期
+        lock.lock();
+        try {
+            System.out.println("加锁成功，执行业务..." + Thread.currentThread().getId());
+            Thread.sleep(3000);
+        } finally {
+            System.out.println("释放锁...");
+            lock.unlock();
+        }
+    }
 
     /**
      * 整合 Redis：使用 StringRedisTemplate 读写字符串

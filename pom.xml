@@ -69,6 +69,11 @@
                 <artifactId>lombok</artifactId>
                 <version>1.18.32</version>
             </dependency>
+            <dependency>
+                <groupId>org.redisson</groupId>
+                <artifactId>redisson</artifactId>
+                <version>3.13.4</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

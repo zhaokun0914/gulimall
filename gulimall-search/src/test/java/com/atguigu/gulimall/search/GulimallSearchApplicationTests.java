@@ -30,6 +30,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 import java.io.IOException;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -429,6 +430,45 @@ public class GulimallSearchApplicationTests {
             System.out.println("  " + title);
             assertTrue(title.contains("<b style='color:red'>"));
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 六、P181 聚合分析测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 聚合：验证品牌、分类、属性三组聚合结果被正确解析到 SearchResult。
+     */
+    @Test
+    public void productSearchAggregation() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P181 聚合分析 =====");
+
+        System.out.println("--- 品牌 ---");
+        for (SearchResult.BrandVo brand : result.getBrands()) {
+            System.out.println("  " + brand.getBrandId() + " - " + brand.getBrandName()
+                    + " - " + brand.getBrandImg());
+        }
+        assertFalse(result.getBrands().isEmpty());
+        assertEquals("华为", result.getBrands().get(0).getBrandName());
+
+        System.out.println("--- 分类 ---");
+        for (SearchResult.CatalogVo catalog : result.getCatalogs()) {
+            System.out.println("  " + catalog.getCatalogId() + " - " + catalog.getCatalogName());
+        }
+        assertFalse(result.getCatalogs().isEmpty());
+        assertEquals("手机", result.getCatalogs().get(0).getCatalogName());
+
+        System.out.println("--- 属性 ---");
+        for (SearchResult.AttrVo attr : result.getAttrs()) {
+            System.out.println("  " + attr.getAttrId() + " - " + attr.getAttrName()
+                    + " - " + attr.getAttrValue());
+        }
+        assertFalse(result.getAttrs().isEmpty());
+        assertTrue(result.getAttrs().stream().anyMatch(a -> "CPU品牌".equals(a.getAttrName())));
     }
 
     /**

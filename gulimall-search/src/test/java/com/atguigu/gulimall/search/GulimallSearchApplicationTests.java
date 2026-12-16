@@ -1,7 +1,11 @@
 package com.atguigu.gulimall.search;
 
 import com.alibaba.fastjson.JSON;
+import com.atguigu.common.to.es.SkuEsModel;
 import com.atguigu.gulimall.search.config.GulimallElasticSearchConfig;
+import com.atguigu.gulimall.search.service.MallSearchService;
+import com.atguigu.gulimall.search.vo.SearchParam;
+import com.atguigu.gulimall.search.vo.SearchResult;
 import lombok.Data;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.index.IndexResponse;
@@ -36,6 +40,9 @@ public class GulimallSearchApplicationTests {
 
     @Autowired
     private RestHighLevelClient client;
+
+    @Autowired
+    private MallSearchService mallSearchService;
 
     /**
      * 验证 RestHighLevelClient 已成功注入 Spring 容器。
@@ -306,6 +313,59 @@ public class GulimallSearchApplicationTests {
                 Avg genderAvg = genderBucket.getAggregations().get("balance_avg");
                 System.out.println("  " + genderBucket.getKeyAsString() + " 平均薪资：" + genderAvg.getValue());
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 四、P179 检索服务：SearchRequest 构建与检索
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证检索服务能根据页面参数构建 DSL、执行检索并封装结果。
+     * 需先向 product 索引导入商品数据。
+     */
+    @Test
+    public void productSearch() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== 检索服务：keyword=华为 =====");
+        if (result == null) {
+            System.out.println("检索失败，未返回结果");
+            return;
+        }
+        System.out.println("命中总数：" + result.getTotal() + "，总页数：" + result.getTotalPages());
+
+        System.out.println("--- 商品列表 ---");
+        for (SkuEsModel product : result.getProduct()) {
+            System.out.println("  skuId=" + product.getSkuId()
+                    + ", spuId=" + product.getSpuId()
+                    + ", title=" + product.getSkuTitle()
+                    + ", price=" + product.getSkuPrice()
+                    + ", brandId=" + product.getBrandId()
+                    + ", catalogId=" + product.getCatalogId()
+                    + ", hasStock=" + product.isHasStock()
+                    + ", saleCount=" + product.getSaleCount()
+                    + ", hotScore=" + product.getHotScore());
+        }
+
+        System.out.println("--- 品牌聚合 ---");
+        for (SearchResult.BrandVo brand : result.getBrands()) {
+            System.out.println("  brandId=" + brand.getBrandId()
+                    + ", brandName=" + brand.getBrandName()
+                    + ", brandImg=" + brand.getBrandImg());
+        }
+        System.out.println("--- 分类聚合 ---");
+        for (SearchResult.CatalogVo catalog : result.getCatalogs()) {
+            System.out.println("  catalogId=" + catalog.getCatalogId()
+                    + ", catalogName=" + catalog.getCatalogName());
+        }
+        System.out.println("--- 属性聚合 ---");
+        for (SearchResult.AttrVo attr : result.getAttrs()) {
+            System.out.println("  attrId=" + attr.getAttrId()
+                    + ", attrName=" + attr.getAttrName()
+                    + ", attrValue=" + attr.getAttrValue());
         }
     }
 

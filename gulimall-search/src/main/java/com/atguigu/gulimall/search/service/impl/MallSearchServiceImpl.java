@@ -56,6 +56,8 @@ public class MallSearchServiceImpl implements MallSearchService {
         try {
             // 2、执行检索
             SearchResponse response = client.search(searchRequest, GulimallElasticSearchConfig.COMMON_OPTIONS);
+            // 打印 ES 返回的原始响应数据
+            log.info("ES 检索原始响应：{}", response);
             // 3、分析响应数据，封装成页面需要的格式
             result = buildSearchResult(response, param);
         } catch (IOException e) {
@@ -162,7 +164,7 @@ public class MallSearchServiceImpl implements MallSearchService {
         attrAgg.subAggregation(attrIdAgg);
         sourceBuilder.aggregation(attrAgg);
 
-        log.debug("构建的 DSL：{}", sourceBuilder);
+        log.info("构建的 DSL：{}", sourceBuilder);
         return new SearchRequest(new String[]{EsConstant.PRODUCT_INDEX}, sourceBuilder);
     }
 

@@ -29,6 +29,9 @@ import org.springframework.test.context.junit4.SpringRunner;
 
 import java.io.IOException;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 /**
  * high-level-client API 测试。
  *
@@ -366,6 +369,65 @@ public class GulimallSearchApplicationTests {
             System.out.println("  attrId=" + attr.getAttrId()
                     + ", attrName=" + attr.getAttrName()
                     + ", attrValue=" + attr.getAttrValue());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 五、P180 排序、分页、高亮测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 排序：sort=skuPrice_desc，验证结果按价格降序排列。
+     */
+    @Test
+    public void productSearchSort() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+        param.setSort("skuPrice_desc");
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P180 排序：skuPrice_desc =====");
+        for (SkuEsModel product : result.getProduct()) {
+            System.out.println("  " + product.getSkuPrice() + " -> " + product.getSkuTitle());
+        }
+        for (int i = 1; i < result.getProduct().size(); i++) {
+            assertTrue(result.getProduct().get(i - 1).getSkuPrice()
+                    .compareTo(result.getProduct().get(i).getSkuPrice()) >= 0);
+        }
+    }
+
+    /**
+     * 分页：pageNum=2，验证返回第 2 页数据。
+     */
+    @Test
+    public void productSearchPage() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+        param.setPageNum(2);
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P180 分页：pageNum=2 =====");
+        System.out.println("当前页：" + result.getPageNum() + "，总页数：" + result.getTotalPages());
+        for (SkuEsModel product : result.getProduct()) {
+            System.out.println("  skuId=" + product.getSkuId() + ", price=" + product.getSkuPrice());
+        }
+        assertEquals(Integer.valueOf(2), result.getPageNum());
+    }
+
+    /**
+     * 高亮：keyword 命中后，标题应被前置/后置标签包裹。
+     */
+    @Test
+    public void productSearchHighlight() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P180 高亮 =====");
+        for (SkuEsModel product : result.getProduct()) {
+            String title = product.getSkuTitle();
+            System.out.println("  " + title);
+            assertTrue(title.contains("<b style='color:red'>"));
         }
     }
 

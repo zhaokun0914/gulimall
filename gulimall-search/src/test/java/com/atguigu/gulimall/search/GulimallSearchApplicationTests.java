@@ -3,6 +3,7 @@ package com.atguigu.gulimall.search;
 import com.alibaba.fastjson.JSON;
 import com.atguigu.common.to.es.SkuEsModel;
 import com.atguigu.gulimall.search.config.GulimallElasticSearchConfig;
+import com.atguigu.gulimall.search.constant.EsConstant;
 import com.atguigu.gulimall.search.service.MallSearchService;
 import com.atguigu.gulimall.search.vo.SearchParam;
 import com.atguigu.gulimall.search.vo.SearchResult;
@@ -469,6 +470,38 @@ public class GulimallSearchApplicationTests {
         }
         assertFalse(result.getAttrs().isEmpty());
         assertTrue(result.getAttrs().stream().anyMatch(a -> "CPU品牌".equals(a.getAttrName())));
+    }
+
+    // ------------------------------------------------------------------
+    // 七、P182 SearchResponse 分析&封装测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证 ES 响应被完整封装为 SearchResult：商品、分页、高亮及三组聚合。
+     */
+    @Test
+    public void productSearchResultEncapsulation() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P182 SearchResult 封装 =====");
+        System.out.println("total=" + result.getTotal()
+                + ", pageNum=" + result.getPageNum()
+                + ", totalPages=" + result.getTotalPages()
+                + ", products=" + result.getProduct().size());
+
+        assertEquals(Integer.valueOf(1), result.getPageNum());
+        assertTrue(result.getTotal() > 0);
+        int expectedPages = (int) (result.getTotal() / EsConstant.PRODUCT_PAGESIZE)
+                + (result.getTotal() % EsConstant.PRODUCT_PAGESIZE == 0 ? 0 : 1);
+        assertEquals(Integer.valueOf(expectedPages), result.getTotalPages());
+
+        assertFalse(result.getProduct().isEmpty());
+        assertTrue(result.getProduct().get(0).getSkuTitle().contains("<b style='color:red'>"));
+        assertFalse(result.getBrands().isEmpty());
+        assertFalse(result.getCatalogs().isEmpty());
+        assertFalse(result.getAttrs().isEmpty());
     }
 
     /**

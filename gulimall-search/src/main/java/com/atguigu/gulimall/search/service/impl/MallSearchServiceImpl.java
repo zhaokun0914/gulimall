@@ -21,6 +21,13 @@ import org.elasticsearch.search.SearchHits;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.fetch.subphase.highlight.HighlightBuilder;
 import org.elasticsearch.search.fetch.subphase.highlight.HighlightField;
+import org.elasticsearch.search.aggregations.AggregationBuilders;
+import org.elasticsearch.search.aggregations.bucket.nested.NestedAggregationBuilder;
+import org.elasticsearch.search.aggregations.bucket.nested.ParsedNested;
+import org.elasticsearch.search.aggregations.bucket.terms.ParsedLongTerms;
+import org.elasticsearch.search.aggregations.bucket.terms.ParsedStringTerms;
+import org.elasticsearch.search.aggregations.bucket.terms.Terms;
+import org.elasticsearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 import org.elasticsearch.search.sort.SortOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -28,6 +35,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 商城检索服务实现
@@ -137,6 +145,23 @@ public class MallSearchServiceImpl implements MallSearchService {
             sourceBuilder.highlighter(highlightBuilder);
         }
 
+        // 10、聚合分析：品牌、分类、属性，供页面筛选条件展示
+        TermsAggregationBuilder brandAgg = AggregationBuilders.terms("brand_agg").field("brandId").size(50);
+        brandAgg.subAggregation(AggregationBuilders.terms("brand_name_agg").field("brandName").size(1));
+        brandAgg.subAggregation(AggregationBuilders.terms("brand_img_agg").field("brandImg").size(1));
+        sourceBuilder.aggregation(brandAgg);
+
+        TermsAggregationBuilder catalogAgg = AggregationBuilders.terms("catalog_agg").field("catalogId").size(20);
+        catalogAgg.subAggregation(AggregationBuilders.terms("catalog_name_agg").field("catalogName").size(1));
+        sourceBuilder.aggregation(catalogAgg);
+
+        NestedAggregationBuilder attrAgg = AggregationBuilders.nested("attr_agg", "attrs");
+        TermsAggregationBuilder attrIdAgg = AggregationBuilders.terms("attr_id_agg").field("attrs.attrId");
+        attrIdAgg.subAggregation(AggregationBuilders.terms("attr_name_agg").field("attrs.attrName").size(1));
+        attrIdAgg.subAggregation(AggregationBuilders.terms("attr_value_agg").field("attrs.attrValue").size(50));
+        attrAgg.subAggregation(attrIdAgg);
+        sourceBuilder.aggregation(attrAgg);
+
         log.debug("构建的 DSL：{}", sourceBuilder);
         return new SearchRequest(new String[]{EsConstant.PRODUCT_INDEX}, sourceBuilder);
     }
@@ -162,6 +187,57 @@ public class MallSearchServiceImpl implements MallSearchService {
             products.add(skuEsModel);
         }
         result.setProduct(products);
+
+        // 聚合信息：当前结果涉及到的品牌
+        List<SearchResult.BrandVo> brands = new ArrayList<>();
+        ParsedLongTerms brandAgg = response.getAggregations().get("brand_agg");
+        for (Terms.Bucket bucket : brandAgg.getBuckets()) {
+            SearchResult.BrandVo brandVo = new SearchResult.BrandVo();
+            brandVo.setBrandId(bucket.getKeyAsNumber().longValue());
+            ParsedStringTerms nameAgg = bucket.getAggregations().get("brand_name_agg");
+            if (!nameAgg.getBuckets().isEmpty()) {
+                brandVo.setBrandName(nameAgg.getBuckets().get(0).getKeyAsString());
+            }
+            ParsedStringTerms imgAgg = bucket.getAggregations().get("brand_img_agg");
+            if (!imgAgg.getBuckets().isEmpty()) {
+                brandVo.setBrandImg(imgAgg.getBuckets().get(0).getKeyAsString());
+            }
+            brands.add(brandVo);
+        }
+        result.setBrands(brands);
+
+        // 聚合信息：当前结果涉及到的分类
+        List<SearchResult.CatalogVo> catalogs = new ArrayList<>();
+        ParsedLongTerms catalogAgg = response.getAggregations().get("catalog_agg");
+        for (Terms.Bucket bucket : catalogAgg.getBuckets()) {
+            SearchResult.CatalogVo catalogVo = new SearchResult.CatalogVo();
+            catalogVo.setCatalogId(bucket.getKeyAsNumber().longValue());
+            ParsedStringTerms nameAgg = bucket.getAggregations().get("catalog_name_agg");
+            if (!nameAgg.getBuckets().isEmpty()) {
+                catalogVo.setCatalogName(nameAgg.getBuckets().get(0).getKeyAsString());
+            }
+            catalogs.add(catalogVo);
+        }
+        result.setCatalogs(catalogs);
+
+        // 聚合信息：当前结果涉及到的属性（attrs 为嵌套类型，需从 nested 聚合中取）
+        List<SearchResult.AttrVo> attrs = new ArrayList<>();
+        ParsedNested attrAgg = response.getAggregations().get("attr_agg");
+        ParsedLongTerms attrIdAgg = attrAgg.getAggregations().get("attr_id_agg");
+        for (Terms.Bucket bucket : attrIdAgg.getBuckets()) {
+            SearchResult.AttrVo attrVo = new SearchResult.AttrVo();
+            attrVo.setAttrId(bucket.getKeyAsNumber().longValue());
+            ParsedStringTerms nameAgg = bucket.getAggregations().get("attr_name_agg");
+            if (!nameAgg.getBuckets().isEmpty()) {
+                attrVo.setAttrName(nameAgg.getBuckets().get(0).getKeyAsString());
+            }
+            ParsedStringTerms valueAgg = bucket.getAggregations().get("attr_value_agg");
+            attrVo.setAttrValue(valueAgg.getBuckets().stream()
+                    .map(Terms.Bucket::getKeyAsString)
+                    .collect(Collectors.toList()));
+            attrs.add(attrVo);
+        }
+        result.setAttrs(attrs);
 
         long total = 0;
         if (hits.getTotalHits() != null) {

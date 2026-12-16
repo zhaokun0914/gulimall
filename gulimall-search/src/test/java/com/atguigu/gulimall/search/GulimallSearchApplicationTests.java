@@ -504,6 +504,29 @@ public class GulimallSearchApplicationTests {
         assertFalse(result.getAttrs().isEmpty());
     }
 
+    // ------------------------------------------------------------------
+    // 八、P183 验证结果封装正确性：无关键字时不触发高亮
+    // ------------------------------------------------------------------
+
+    /**
+     * 不带 keyword 检索全部商品，标题应保持原始内容，不含高亮标签。
+     */
+    @Test
+    public void productSearchNoKeyword() {
+        SearchParam param = new SearchParam();
+        param.setHasStock(1);
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P183 无 keyword 检索 =====");
+        System.out.println("命中总数：" + result.getTotal());
+        assertFalse(result.getProduct().isEmpty());
+        for (SkuEsModel product : result.getProduct()) {
+            String title = product.getSkuTitle();
+            System.out.println("  " + title);
+            assertFalse(title.contains("<b style='color:red'>"));
+        }
+    }
+
     /**
      * 执行检索并打印 DSL、命中数与前几条结果。
      */

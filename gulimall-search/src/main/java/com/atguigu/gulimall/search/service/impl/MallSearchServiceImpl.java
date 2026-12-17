@@ -250,6 +250,13 @@ public class MallSearchServiceImpl implements MallSearchService {
         result.setTotalPages((int) (total / EsConstant.PRODUCT_PAGESIZE)
                 + (total % EsConstant.PRODUCT_PAGESIZE == 0 ? 0 : 1));
 
+        // 分页导航：把 1..总页数 的页码封装成可遍历集合，供页面渲染分页条
+        List<Integer> pageNavs = new ArrayList<>();
+        for (int i = 1; i <= result.getTotalPages(); i++) {
+            pageNavs.add(i);
+        }
+        result.setPageNavs(pageNavs);
+
         return result;
     }
 }

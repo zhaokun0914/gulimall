@@ -588,6 +588,84 @@ public class GulimallSearchApplicationTests {
         assertTrue(html.contains("searchProducts('attrs','16'+'_'+'"));
     }
 
+    // ------------------------------------------------------------------
+    // 十一、P186 页面分页数据渲染测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证检索结果封装出 1..总页数的页码导航集合。
+     */
+    @Test
+    public void productSearchPageNavs() {
+        SearchParam param = new SearchParam();
+        param.setKeyword("华为");
+
+        SearchResult result = mallSearchService.search(param);
+        System.out.println("===== P186 页码导航封装 =====");
+        System.out.println("totalPages=" + result.getTotalPages()
+                + ", pageNavs=" + result.getPageNavs());
+
+        assertFalse(result.getPageNavs().isEmpty());
+        assertEquals(Integer.valueOf(result.getTotalPages()),
+                Integer.valueOf(result.getPageNavs().size()));
+        assertEquals(Integer.valueOf(1), result.getPageNavs().get(0));
+    }
+
+    /**
+     * 验证 list.html 渲染出分页条（页码、总页数）及分页/搜索跳转脚本。
+     */
+    @Test
+    public void listPagePaginationRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        MvcResult mvcResult = mockMvc.perform(get("/list.html").param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String html = StringEscapeUtils.unescapeHtml(
+                mvcResult.getResponse().getContentAsString());
+        System.out.println("===== P186 分页渲染校验 =====");
+        assertTrue(html.contains("class=\"page_a\""));
+        assertTrue(html.contains("pn=\"1\""));
+        assertTrue(html.contains("pn=\"2\""));
+        assertTrue(html.contains("pn=\"4\""));
+        assertFalse(html.contains("上一页"));
+        assertFalse(html.contains(">首页</a>"));
+        assertTrue(html.contains("下一页"));
+        assertTrue(html.contains(">尾页</a>"));
+        assertTrue(html.contains("共<b id=\"totalPages\">4</b>页"));
+        assertTrue(html.contains("function replaceParamVal(url, paramName, replaceVal, forceAdd)"));
+        assertTrue(html.contains("$(\".page_a\").click"));
+        assertTrue(html.contains("function searchByKeyword()"));
+        assertTrue(html.contains("id=\"keywordInput\""));
+        assertTrue(html.contains("value=\"华为\""));
+        assertTrue(html.contains("id=\"pageSubmit\""));
+        assertTrue(html.contains("class=\"page_input\""));
+        assertTrue(html.contains("$(\"#pageSubmit\").click"));
+    }
+
+    /**
+     * 验证中间页同时渲染首页、上一页、下一页、尾页，且首页 pn=1、尾页 pn=总页数。
+     */
+    @Test
+    public void listPageFirstLastRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        MvcResult mvcResult = mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为")
+                        .param("pageNum", "2"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String html = StringEscapeUtils.unescapeHtml(
+                mvcResult.getResponse().getContentAsString());
+        System.out.println("===== 首页/尾页渲染校验 =====");
+        assertTrue(html.contains(">首页</a>"));
+        assertTrue(html.contains(">尾页</a>"));
+        assertTrue(html.contains("上一页"));
+        assertTrue(html.contains("下一页"));
+        assertTrue(html.contains("pn=\"1\""));
+        assertTrue(html.contains("pn=\"4\""));
+    }
+
     /**
      * 执行检索并打印 DSL、命中数与前几条结果。
      */

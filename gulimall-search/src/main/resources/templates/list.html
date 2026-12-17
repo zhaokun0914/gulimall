@@ -403,8 +403,8 @@
         <a href="http://gulimall.com"><img src="/static/search/image/logo1.jpg" alt=""></a>
     </div>
     <div class="header_form">
-        <input type="text" placeholder="手机" />
-        <a href="#">搜索</a>
+        <input type="text" placeholder="手机" id="keywordInput" th:value="${param.keyword}" />
+        <a href="#" th:attr="onclick=|javascript:searchByKeyword()|">搜索</a>
     </div>
     <div class="header_ico">
         <div class="header_gw">
@@ -1207,23 +1207,29 @@
                     <div class="filter_page">
                         <div class="page_wrap">
                             <span class="page_span1">
-                                <a href="#">
+                                <a href="#" class="page_a" th:if="${result.pageNum > 1}"
+                                   th:attr="pn=1">首页</a>
+                                <a href="#" class="page_a" th:if="${result.pageNum > 1}"
+                                   th:attr="pn=${result.pageNum - 1}">
                                     < 上一页
                                 </a>
-                                <a href="#" style="border: 0;color:#ee2222;background: #fff">1</a>
-                                <a href="#">2</a>
-                                <a href="#">3</a>
-                                <a href="#" style="border: 0;font-size: 20px;color: #999;background: #fff">...</a>
-                                <a href="#">169</a>
-                                <a href="#">
+                                <a href="#" class="page_a"
+                                   th:each="page : ${result.pageNavs}"
+                                   th:text="${page}"
+                                   th:style="${page == result.pageNum} ? 'border: 0;color:#ee2222;background: #fff' : ''"
+                                   th:attr="pn=${page}">1</a>
+                                <a href="#" class="page_a" th:if="${result.pageNum < result.totalPages}"
+                                   th:attr="pn=${result.pageNum + 1}">
                                     下一页 >
                                 </a>
+                                <a href="#" class="page_a" th:if="${result.pageNum < result.totalPages}"
+                                   th:attr="pn=${result.totalPages}">尾页</a>
                             </span>
                             <span class="page_span2">
-                                <em>共<b>169</b>页&nbsp;&nbsp;到第</em>
-                                <input type="number" value="1">
+                                <em>共<b id="totalPages" th:text="${result.totalPages}">169</b>页&nbsp;&nbsp;到第</em>
+                                <input type="number" value="1" class="page_input">
                                 <em>页</em>
-                                <a href="#">确定</a>
+                                <a href="#" id="pageSubmit">确定</a>
                             </span>
                         </div>
                     </div>
@@ -1843,6 +1849,56 @@
             location.href = oldUrl + "?" + name + "=" + value;
         }
     }
+
+    // P186 替换（或追加）URL 中指定查询参数的值，返回新地址
+    function replaceParamVal(url, paramName, replaceVal, forceAdd) {
+        var oUrl = url.toString();
+        var nUrl;
+        if (oUrl.indexOf(paramName) != -1) {
+            if (forceAdd) {
+                if (oUrl.indexOf("?") != -1) {
+                    nUrl = oUrl + "&" + paramName + "=" + replaceVal;
+                } else {
+                    nUrl = oUrl + "?" + paramName + "=" + replaceVal;
+                }
+            } else {
+                var re = eval('/(' + paramName + '=)([^&]*)/gi');
+                nUrl = oUrl.replace(re, paramName + '=' + replaceVal);
+            }
+        } else {
+            if (oUrl.indexOf("?") != -1) {
+                nUrl = oUrl + "&" + paramName + "=" + replaceVal;
+            } else {
+                nUrl = oUrl + "?" + paramName + "=" + replaceVal;
+            }
+        }
+        return nUrl;
+    }
+
+    // P186 搜索框：读取输入框内容，按 keyword 重新检索
+    function searchByKeyword() {
+        searchProducts("keyword", $("#keywordInput").val());
+    }
+
+    // P186 分页跳转：页码写在自定义属性 pn 上，点击时替换 URL 中的 pageNum
+    $(".page_a").click(function () {
+        var pn = $(this).attr("pn");
+        location.href = replaceParamVal(location.href, "pageNum", pn, false);
+        return false;
+    });
+
+    // 跳至指定页：读取输入框页码，限制在 1..总页数后替换 pageNum
+    $("#pageSubmit").click(function () {
+        var page = parseInt($(".page_input").val(), 10);
+        var totalPages = parseInt($("#totalPages").text(), 10);
+        if (isNaN(page) || page < 1) {
+            page = 1;
+        } else if (page > totalPages) {
+            page = totalPages;
+        }
+        location.href = replaceParamVal(location.href, "pageNum", page, false);
+        return false;
+    });
 
     $(".sl_ext a:nth-child(1)").hover(function(){
         $(this).children("b").stop(true).animate({top:"3px"},50);

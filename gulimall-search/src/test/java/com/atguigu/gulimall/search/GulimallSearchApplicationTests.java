@@ -567,8 +567,8 @@ public class GulimallSearchApplicationTests {
     // ------------------------------------------------------------------
 
     /**
-     * 验证品牌、分类、属性筛选链接都渲染成 searchProducts(name, value) 调用，
-     * 且页面包含按 ? 号决定用 & 还是 ? 拼接参数的跳转函数。
+     * 验证品牌、分类、属性筛选链接都渲染成 searchProducts 调用；
+     * 品牌/分类走替换（避免重复累加），attrs 传 forceAdd=true 保留多选追加。
      */
     @Test
     public void listPageFilterRender() throws Exception {
@@ -580,12 +580,12 @@ public class GulimallSearchApplicationTests {
         String html = StringEscapeUtils.unescapeHtml(
                 mvcResult.getResponse().getContentAsString());
         System.out.println("===== P185 筛选条件渲染校验 =====");
-        assertTrue(html.contains("function searchProducts(name, value)"));
-        assertTrue(html.contains("oldUrl.indexOf(\"?\")"));
+        assertTrue(html.contains("function searchProducts(name, value, forceAdd)"));
+        assertTrue(html.contains("replaceParamVal(location.href, name, value, forceAdd === true)"));
         assertTrue(html.contains("searchProducts('brandId',"));
         assertTrue(html.contains("searchProducts('catalog3Id',"));
-        assertTrue(html.contains("searchProducts('attrs','15'+'_'+'"));
-        assertTrue(html.contains("searchProducts('attrs','16'+'_'+'"));
+        assertTrue(html.contains("searchProducts('attrs','15'+'_'+'海思（Hisilicon）',true)"));
+        assertTrue(html.contains("searchProducts('attrs','16'+'_'+'HUAWEI Kirin 970',true)"));
     }
 
     // ------------------------------------------------------------------
@@ -784,6 +784,38 @@ public class GulimallSearchApplicationTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertFalse(html.contains("id=\"showHasStock\" type=\"checkbox\" checked=\"checked\""));
+    }
+
+    // ------------------------------------------------------------------
+    // 十四、P190 面包屑导航测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证带 attrs 筛选条件时构建面包屑导航数据，并在页面渲染出属性名、值与取消链接。
+     */
+    @Test
+    public void listPageBreadcrumbNav() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
+        // MockMvc 不对 URL 中的 %XX 解码，直接用中文模拟容器解码后的查询串
+        String html = StringEscapeUtils.unescapeHtml(mockMvc.perform(
+                        get("/list.html?keyword=华为&attrs=15_海思（Hisilicon）"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        System.out.println("===== P190 面包屑导航校验 =====");
+        assertTrue(html.contains("已选条件："));
+        assertTrue(html.contains("CPU品牌"));
+        assertTrue(html.contains("海思（Hisilicon）"));
+        assertTrue(html.contains("✕"));
+        // 取消链接应去掉当前 attrs 条件，只保留编码后的 keyword
+        assertTrue(html.contains("href=\"/list.html?keyword=%E5%8D%8E%E4%B8%BA\""));
+        assertFalse(html.contains("href=\"/list.html?keyword=%E5%8D%8E%E4%B8%BA&attrs="));
+
+        // 未带筛选条件时不渲染面包屑
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html").param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertFalse(html.contains("已选条件："));
     }
 
     /**

@@ -8,6 +8,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import javax.servlet.http.HttpServletRequest;
+
 /**
  * 检索页控制器。
  *
@@ -24,7 +26,9 @@ public class SearchController {
      * 自动将页面提交过来的所有请求查询参数封装成 SearchParam
      */
     @GetMapping("/list.html")
-    public String listPage(SearchParam param, Model model) {
+    public String listPage(SearchParam param, Model model, HttpServletRequest request) {
+        // P191 面包屑取消筛选：保存原始查询字符串，供服务端构建去掉当前条件的跳转地址
+        param.set_queryString(request.getQueryString());
         SearchResult result = mallSearchService.search(param);
         model.addAttribute("result", result);
         return "list";

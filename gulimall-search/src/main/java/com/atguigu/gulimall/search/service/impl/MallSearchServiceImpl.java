@@ -2,9 +2,12 @@ package com.atguigu.gulimall.search.service.impl;
 
 import com.alibaba.fastjson.JSON;
 import com.atguigu.common.to.es.SkuEsModel;
+import com.atguigu.common.utils.R;
 import com.atguigu.gulimall.search.config.GulimallElasticSearchConfig;
 import com.atguigu.gulimall.search.constant.EsConstant;
+import com.atguigu.gulimall.search.feign.ProductFeignService;
 import com.atguigu.gulimall.search.service.MallSearchService;
+import com.atguigu.gulimall.search.vo.AttrResponseVo;
 import com.atguigu.gulimall.search.vo.SearchParam;
 import com.atguigu.gulimall.search.vo.SearchResult;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -47,6 +51,9 @@ public class MallSearchServiceImpl implements MallSearchService {
     @Autowired
     private RestHighLevelClient client;
 
+    @Autowired
+    private ProductFeignService productFeignService;
+
     @Override
     public SearchResult search(SearchParam param) {
         SearchResult result = null;
@@ -60,6 +67,8 @@ public class MallSearchServiceImpl implements MallSearchService {
             log.info("ES 检索原始响应：{}", response);
             // 3、分析响应数据，封装成页面需要的格式
             result = buildSearchResult(response, param);
+            // 4、面包屑导航：根据已选筛选属性生成可取消的导航项
+            buildNavs(param, result);
         } catch (IOException e) {
             log.error("检索商品失败", e);
         }
@@ -258,5 +267,73 @@ public class MallSearchServiceImpl implements MallSearchService {
         result.setPageNavs(pageNavs);
 
         return result;
+    }
+
+    /**
+     * P190 面包屑导航：根据选中的筛选属性（attrs=attrId_attrValue）生成导航项。
+     * 属性名通过 Feign 远程调用商品服务查询，失败时退化为 attrId。
+     */
+    private void buildNavs(SearchParam param, SearchResult result) {
+        List<String> attrs = param.getAttrs();
+        if (attrs == null || attrs.isEmpty()) {
+            return;
+        }
+
+        List<SearchResult.NavVo> navs = new ArrayList<>();
+        for (String attr : attrs) {
+            String[] s = attr.split("_", 2);
+            if (s.length != 2) {
+                continue;
+            }
+            String attrId = s[0];
+            String attrValue = s[1];
+
+            SearchResult.NavVo navVo = new SearchResult.NavVo();
+            navVo.setNavValue(attrValue);
+            navVo.setNavName(queryAttrName(attrId));
+            navVo.setLink(buildNavLink(param.get_queryString(), attr));
+            navs.add(navVo);
+        }
+        result.setNavs(navs);
+    }
+
+    /**
+     * 远程查询属性名，失败则用 attrId 兜底，保证商品服务不可用时检索页仍可展示。
+     */
+    private String queryAttrName(String attrId) {
+        try {
+            R r = productFeignService.attrInfo(Long.parseLong(attrId));
+            if (r != null && r.getCode() == 0 && r.get("attr") != null) {
+                AttrResponseVo attrVo = JSON.parseObject(
+                        JSON.toJSONString(r.get("attr")), AttrResponseVo.class);
+                if (attrVo != null && !StringUtils.isEmpty(attrVo.getAttrName())) {
+                    return attrVo.getAttrName();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("远程查询属性名失败，attrId={}", attrId, e);
+        }
+        return attrId;
+    }
+
+    /**
+     * P191 取消筛选后的跳转地址：从原始查询串中移除当前 attrs 参数。
+     * 浏览器对中文/空格编码（空格为 %20），而 URLEncoder 把空格编为 +，需统一处理；
+     * 同时兼容未编码的查询串（如 MockMvc 直接传参）。
+     */
+    private String buildNavLink(String queryString, String attr) {
+        if (StringUtils.isEmpty(queryString)) {
+            return "/list.html";
+        }
+        String encoded;
+        try {
+            encoded = URLEncoder.encode(attr, "UTF-8").replace("+", "%20");
+        } catch (Exception e) {
+            encoded = attr;
+        }
+        String replaced = queryString.replace("attrs=" + encoded, "")
+                                     .replace("attrs=" + attr, "");
+        replaced = replaced.replace("&&", "&").replaceAll("^&", "").replaceAll("&$", "");
+        return "/list.html?" + replaced;
     }
 }

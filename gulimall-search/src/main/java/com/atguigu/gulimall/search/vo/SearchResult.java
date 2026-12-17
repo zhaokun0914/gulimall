@@ -39,6 +39,11 @@ public class SearchResult {
      */
     private List<CatalogVo> catalogs;
 
+    /**
+     * P190 面包屑导航：选中的筛选属性，点击可取消对应筛选条件
+     */
+    private List<NavVo> navs;
+
     @Data
     public static class BrandVo {
         private Long brandId;
@@ -57,5 +62,15 @@ public class SearchResult {
     public static class CatalogVo {
         private Long catalogId;
         private String catalogName;
+    }
+
+    /**
+     * 面包屑项：属性名 + 选中的属性值 + 取消该筛选后跳转的地址
+     */
+    @Data
+    public static class NavVo {
+        private String navName;
+        private String navValue;
+        private String link;
     }
 }

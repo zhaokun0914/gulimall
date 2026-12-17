@@ -790,6 +790,21 @@
                         </ul>
                     </div>
                 </div>
+                <!-- P190 面包屑导航：遍历已选筛选属性，点击叉号取消对应条件 -->
+                <div class="JD_pre" th:if="${result.navs != null and !result.navs.isEmpty()}">
+                    <div class="sl_key">
+                        <span>已选条件：</span>
+                    </div>
+                    <div class="sl_value">
+                        <ul>
+                            <li th:each="nav : ${result.navs}">
+                                <a th:href="${nav.link}" style="color:#e4393c;">
+                                    <span th:text="${nav.navName}"></span>:<span th:text="${nav.navValue}"></span> ✕
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
                 <!--品牌-->
                 <div class="JD_nav_wrap">
                     <div class="sl_key">
@@ -851,7 +866,7 @@
                     <div class="sl_value">
                         <ul>
                             <li th:each="val : ${attr.attrValue}">
-                                <a href="#" th:attr="onclick=|javascript:searchProducts('attrs','${attr.attrId}'+'_'+'${val}')|"
+                                <a href="#" th:attr="onclick=|javascript:searchProducts('attrs','${attr.attrId}'+'_'+'${val}',true)|"
                                    th:text="${val}">5.56英寸及以上</a>
                             </li>
                         </ul>
@@ -1860,14 +1875,10 @@
 </div>
 
 <script>
-    // P185 页面筛选条件渲染：在原请求地址上拼接新的检索参数并跳转
-    function searchProducts(name, value) {
-        var oldUrl = location.href;
-        if (oldUrl.indexOf("?") !== -1) {
-            location.href = oldUrl + "&" + name + "=" + value;
-        } else {
-            location.href = oldUrl + "?" + name + "=" + value;
-        }
+    // 页面筛选条件跳转：默认替换同名参数，避免重复点击同一品牌/分类时 URL 反复追加；
+    // attrs 属性为多选，传 forceAdd=true 强制追加
+    function searchProducts(name, value, forceAdd) {
+        location.href = replaceParamVal(location.href, name, value, forceAdd === true);
     }
 
     // P186 替换（或追加）URL 中指定查询参数的值，返回新地址

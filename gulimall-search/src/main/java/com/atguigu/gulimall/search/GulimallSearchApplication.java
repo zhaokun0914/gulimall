@@ -4,6 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 
 /**
  * 检索服务启动类。
@@ -11,6 +12,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
  * 该服务只操作 Elasticsearch，不连接数据库，因此排除数据源自动配置。
  */
 @EnableDiscoveryClient
+@EnableFeignClients(basePackages = "com.atguigu.gulimall.search.feign")
 @SpringBootApplication(exclude = DataSourceAutoConfiguration.class)
 public class GulimallSearchApplication {
 

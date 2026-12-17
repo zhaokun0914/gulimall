@@ -27,12 +27,18 @@ import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import java.io.IOException;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * high-level-client API 测试。
@@ -48,6 +54,9 @@ public class GulimallSearchApplicationTests {
 
     @Autowired
     private MallSearchService mallSearchService;
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
 
     /**
      * 验证 RestHighLevelClient 已成功注入 Spring 容器。
@@ -525,6 +534,31 @@ public class GulimallSearchApplicationTests {
             System.out.println("  " + title);
             assertFalse(title.contains("<b style='color:red'>"));
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 九、P184 页面基本数据渲染测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证 list.html 能把 SearchResult 中的商品、品牌、分类、属性和高亮标题渲染出来。
+     */
+    @Test
+    public void listPageRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        MvcResult mvcResult = mockMvc.perform(get("/list.html").param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String html = mvcResult.getResponse().getContentAsString();
+        System.out.println("===== P184 页面渲染校验 =====");
+        assertTrue(html.contains("HUAWEI Mate 30 Pro"));
+        assertTrue(html.contains("<b style='color:red'>华为</b>"));
+        assertTrue(html.contains("¥5799.0"));
+        assertTrue(html.contains("CPU品牌"));
+        assertTrue(html.contains("海思（Hisilicon）"));
+        assertTrue(html.contains("手机"));
+        assertFalse(html.contains("Apple iPhone 7 Plus"));
     }
 
     /**

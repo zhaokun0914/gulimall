@@ -3,6 +3,7 @@ package com.atguigu.gulimall.search.vo;
 import com.atguigu.common.to.es.SkuEsModel;
 import lombok.Data;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -43,6 +44,11 @@ public class SearchResult {
      * P190 面包屑导航：选中的筛选属性，点击可取消对应筛选条件
      */
     private List<NavVo> navs;
+
+    /**
+     * P192 条件筛选联动：已被选中的属性 id，页面据此隐藏对应属性筛选区
+     */
+    private List<Long> attrIds = new ArrayList<>();
 
     @Data
     public static class BrandVo {

@@ -584,8 +584,9 @@ public class GulimallSearchApplicationTests {
         assertTrue(html.contains("replaceParamVal(location.href, name, value, forceAdd === true)"));
         assertTrue(html.contains("searchProducts('brandId',"));
         assertTrue(html.contains("searchProducts('catalog3Id',"));
-        assertTrue(html.contains("searchProducts('attrs','15'+'_'+'海思（Hisilicon）',true)"));
-        assertTrue(html.contains("searchProducts('attrs','16'+'_'+'HUAWEI Kirin 970',true)"));
+        assertTrue(html.contains("searchAttr('15','海思（Hisilicon）')"));
+        assertTrue(html.contains("searchAttr('16','HUAWEI Kirin 970')"));
+        assertTrue(html.contains("function searchAttr(attrId, value)"));
     }
 
     // ------------------------------------------------------------------
@@ -837,6 +838,39 @@ public class GulimallSearchApplicationTests {
         // 核心：含空格编码的 attrs 条件被正确移除，link 只保留编码后的 keyword
         assertTrue(html.contains("href=\"/list.html?keyword=%E5%8D%8E%E4%B8%BA\""));
         assertFalse(html.contains("attrs=16_HUAWEI"));
+    }
+
+    /**
+     * P192 条件筛选联动：选中的品牌/属性上到面包屑后，从下方筛选列表中隐藏。
+     */
+    @Test
+    public void listPageFilterLinkage() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
+        // 选中品牌：品牌上到面包屑，品牌筛选区隐藏，取消链接移除 brandId
+        String html = StringEscapeUtils.unescapeHtml(mockMvc.perform(
+                        get("/list.html?keyword=华为&brandId=9"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        System.out.println("===== P192 条件筛选联动校验 =====");
+        assertTrue(html.contains("已选条件："));
+        assertTrue(html.contains(">品牌</span>"));
+        assertFalse(html.contains("<span>品牌：</span>"));
+        assertTrue(html.contains("href=\"/list.html?keyword=%E5%8D%8E%E4%B8%BA\""));
+
+        // 未选品牌时品牌筛选区正常显示
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html").param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(html.contains("<span>品牌：</span>"));
+
+        // 选中 CPU 品牌属性后，该属性筛选区隐藏
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(
+                        get("/list.html?keyword=华为&attrs=15_海思（Hisilicon）"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertFalse(html.contains("CPU品牌："));
+        assertTrue(html.contains(">CPU品牌</span>:<span>"));
     }
 
     /**

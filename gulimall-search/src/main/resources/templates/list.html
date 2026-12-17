@@ -776,7 +776,7 @@
                 <h3><b>手机</b><em>商品筛选</em></h3>
                 <div class="st-ext">共&nbsp;<span>10135</span>个商品 </div>
             </div>
-            <div class="JD_nav_logo">
+            <div class="JD_nav_logo" th:with="brandIds=${param.brandId}">
                 <!--分类-->
                 <div class="JD_pre">
                     <div class="sl_key">
@@ -805,8 +805,8 @@
                         </ul>
                     </div>
                 </div>
-                <!--品牌-->
-                <div class="JD_nav_wrap">
+                <!--品牌：已带 brandId 筛选条件时隐藏，条件已上到面包屑导航-->
+                <div class="JD_nav_wrap" th:if="${#strings.isEmpty(brandIds)}">
                     <div class="sl_key">
                         <span>品牌：</span>
                     </div>
@@ -858,15 +858,16 @@
                         </ul>
                     </div>
                 </div>
-                <!--属性-->
-                <div class="JD_pre" th:each="attr : ${result.attrs}">
+                <!--属性：已被选中的属性（attrIds 包含）隐藏，条件已上到面包屑导航-->
+                <div class="JD_pre" th:each="attr : ${result.attrs}"
+                     th:if="${result.attrIds == null or !#lists.contains(result.attrIds, attr.attrId)}">
                     <div class="sl_key">
                         <span th:text="${attr.attrName} + '：'">屏幕尺寸：</span>
                     </div>
                     <div class="sl_value">
                         <ul>
                             <li th:each="val : ${attr.attrValue}">
-                                <a href="#" th:attr="onclick=|javascript:searchProducts('attrs','${attr.attrId}'+'_'+'${val}',true)|"
+                                <a href="#" th:attr="onclick=|javascript:searchAttr('${attr.attrId}','${val}')|"
                                    th:text="${val}">5.56英寸及以上</a>
                             </li>
                         </ul>
@@ -1879,6 +1880,18 @@
     // attrs 属性为多选，传 forceAdd=true 强制追加
     function searchProducts(name, value, forceAdd) {
         location.href = replaceParamVal(location.href, name, value, forceAdd === true);
+    }
+
+    // 属性筛选：按 attrId 去重。同一属性已有筛选值则替换，不同属性才追加。
+    // 用 ([?&]) 锚定参数起始、用 _ 精确匹配 attrId，避免 attrs=15 误匹配 attrs=150，对任意属性通用。
+    function searchAttr(attrId, value) {
+        var url = location.href;
+        var re = new RegExp("([?&])attrs=" + attrId + "_[^&]*", "g");
+        if (re.test(url)) {
+            location.href = url.replace(re, "$1attrs=" + attrId + "_" + value);
+        } else {
+            location.href = replaceParamVal(url, "attrs", attrId + "_" + value, true);
+        }
     }
 
     // P186 替换（或追加）URL 中指定查询参数的值，返回新地址

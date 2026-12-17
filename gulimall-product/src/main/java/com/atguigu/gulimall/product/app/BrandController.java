@@ -10,7 +10,9 @@ import com.atguigu.gulimall.product.service.BrandService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 
@@ -38,6 +40,15 @@ public class BrandController {
         return R.ok().put("page", page);
     }
 
+
+    /**
+     * 根据品牌 id 集合查询品牌（面包屑导航回显品牌名）
+     */
+    @GetMapping("/infos")
+    public R infos(@RequestParam("brandIds") List<Long> brandIds) {
+        List<BrandEntity> brands = new ArrayList<>(brandService.listByIds(brandIds));
+        return R.ok().put("brand", brands);
+    }
 
     /**
      * 信息

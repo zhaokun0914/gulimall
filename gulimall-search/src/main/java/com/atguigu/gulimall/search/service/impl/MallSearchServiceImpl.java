@@ -8,6 +8,7 @@ import com.atguigu.gulimall.search.constant.EsConstant;
 import com.atguigu.gulimall.search.feign.ProductFeignService;
 import com.atguigu.gulimall.search.service.MallSearchService;
 import com.atguigu.gulimall.search.vo.AttrResponseVo;
+import com.atguigu.gulimall.search.vo.BrandVo;
 import com.atguigu.gulimall.search.vo.SearchParam;
 import com.atguigu.gulimall.search.vo.SearchResult;
 import lombok.extern.slf4j.Slf4j;
@@ -274,27 +275,66 @@ public class MallSearchServiceImpl implements MallSearchService {
      * 属性名通过 Feign 远程调用商品服务查询，失败时退化为 attrId。
      */
     private void buildNavs(SearchParam param, SearchResult result) {
+        List<SearchResult.NavVo> navs = new ArrayList<>();
+        String queryString = param.get_queryString();
+
+        // 1、属性筛选：生成面包屑，并记录已选属性 id 供页面隐藏对应筛选区
         List<String> attrs = param.getAttrs();
-        if (attrs == null || attrs.isEmpty()) {
-            return;
+        if (attrs != null && !attrs.isEmpty()) {
+            for (String attr : attrs) {
+                String[] s = attr.split("_", 2);
+                if (s.length != 2) {
+                    continue;
+                }
+                String attrId = s[0];
+                String attrValue = s[1];
+
+                SearchResult.NavVo navVo = new SearchResult.NavVo();
+                navVo.setNavValue(attrValue);
+                navVo.setNavName(queryAttrName(attrId));
+                navVo.setLink(replaceQueryString(queryString, "attrs", attr));
+                navs.add(navVo);
+
+                result.getAttrIds().add(Long.parseLong(attrId));
+            }
         }
 
-        List<SearchResult.NavVo> navs = new ArrayList<>();
-        for (String attr : attrs) {
-            String[] s = attr.split("_", 2);
-            if (s.length != 2) {
-                continue;
-            }
-            String attrId = s[0];
-            String attrValue = s[1];
-
+        // 2、品牌筛选：远程查品牌名，多个品牌名拼接展示；取消链接移除所有 brandId
+        if (param.getBrandId() != null && !param.getBrandId().isEmpty()) {
             SearchResult.NavVo navVo = new SearchResult.NavVo();
-            navVo.setNavValue(attrValue);
-            navVo.setNavName(queryAttrName(attrId));
-            navVo.setLink(buildNavLink(param.get_queryString(), attr));
+            navVo.setNavName("品牌");
+            navVo.setNavValue(queryBrandNames(param.getBrandId()));
+            String link = queryString;
+            if (!StringUtils.isEmpty(link)) {
+                for (Long brandId : param.getBrandId()) {
+                    link = removeQueryParam(link, "brandId", String.valueOf(brandId));
+                }
+            }
+            navVo.setLink(StringUtils.isEmpty(link) ? "/list.html" : "/list.html?" + link);
             navs.add(navVo);
         }
+
         result.setNavs(navs);
+    }
+
+    /**
+     * 远程查询品牌名，多个用“、”拼接；失败则用 brandId 兜底。
+     */
+    private String queryBrandNames(List<Long> brandIds) {
+        try {
+            R r = productFeignService.brandsInfo(brandIds);
+            if (r != null && r.getCode() == 0 && r.get("brand") != null) {
+                List<BrandVo> brands = JSON.parseArray(
+                        JSON.toJSONString(r.get("brand")), BrandVo.class);
+                if (brands != null && !brands.isEmpty()) {
+                    return brands.stream().map(BrandVo::getName)
+                            .collect(Collectors.joining("、"));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("远程查询品牌名失败，brandIds={}", brandIds, e);
+        }
+        return brandIds.stream().map(String::valueOf).collect(Collectors.joining("、"));
     }
 
     /**
@@ -317,23 +357,33 @@ public class MallSearchServiceImpl implements MallSearchService {
     }
 
     /**
-     * P191 取消筛选后的跳转地址：从原始查询串中移除当前 attrs 参数。
+     * P191 取消筛选后的跳转地址：从查询串中移除指定参数（key=value）。
      * 浏览器对中文/空格编码（空格为 %20），而 URLEncoder 把空格编为 +，需统一处理；
      * 同时兼容未编码的查询串（如 MockMvc 直接传参）。
      */
-    private String buildNavLink(String queryString, String attr) {
+    private String replaceQueryString(String queryString, String key, String value) {
         if (StringUtils.isEmpty(queryString)) {
             return "/list.html";
         }
         String encoded;
         try {
-            encoded = URLEncoder.encode(attr, "UTF-8").replace("+", "%20");
+            encoded = URLEncoder.encode(value, "UTF-8").replace("+", "%20");
         } catch (Exception e) {
-            encoded = attr;
+            encoded = value;
         }
-        String replaced = queryString.replace("attrs=" + encoded, "")
-                                     .replace("attrs=" + attr, "");
-        replaced = replaced.replace("&&", "&").replaceAll("^&", "").replaceAll("&$", "");
+        String replaced = removeQueryParam(queryString, key, encoded);
+        replaced = removeQueryParam(replaced, key, value);
         return "/list.html?" + replaced;
+    }
+
+    /**
+     * 从查询串中移除 key=value，并清理多余的 & 分隔符。
+     */
+    private String removeQueryParam(String queryString, String key, String value) {
+        if (StringUtils.isEmpty(queryString)) {
+            return "";
+        }
+        return queryString.replace(key + "=" + value, "")
+                .replace("&&", "&").replaceAll("^&", "").replaceAll("&$", "");
     }
 }

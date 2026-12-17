@@ -1034,7 +1034,7 @@
                     <!--综合排序-->
                     <div class="filter_top">
                         <!-- P188 排序字段回显：th:with 声明 p=请求参数 sort，按 p 回显高亮样式、desc 类与升降序箭头 -->
-                        <div class="filter_top_left" th:inline="text" th:with="p=${param.sort}">
+                        <div class="filter_top_left" th:inline="text" th:with="p=${param.sort}, priceRange=${param.skuPrice}">
                             <a href="javascript:"
                                th:style="${#strings.isEmpty(p) or #strings.startsWith(p,'hotScore')} ? 'color:#FFF;border-color:#e4393c;background:#e4393c' : 'color:#333;border-color:#ccc;background:#fff'"
                                th:class="${!#strings.isEmpty(p) and #strings.startsWith(p,'hotScore') and #strings.endsWith(p,'desc')} ? 'sort_a desc' : 'sort_a'"
@@ -1049,6 +1049,15 @@
                                sort="skuPrice">价格[[${!#strings.isEmpty(p) and #strings.startsWith(p,'skuPrice') ? (#strings.endsWith(p,'desc') ? '↓' : '↑') : ''}]]</a>
                             <a href="#">评论分</a>
                             <a href="#">上架时间</a>
+                            <!-- P189 价格区间搜索：输入值按 from_to 拼成 skuPrice 参数，th:value 从 priceRange 回显 -->
+                            <input id="skuPriceFrom" type="number"
+                                   th:value="${#strings.isEmpty(priceRange) ? '' : #strings.substringBefore(priceRange,'_')}"
+                                   style="width: 100px; margin-left: 30px">
+                            -
+                            <input id="skuPriceTo" type="number"
+                                   th:value="${#strings.isEmpty(priceRange) ? '' : #strings.substringAfter(priceRange,'_')}"
+                                   style="width: 100px">
+                            <button id="skuPriceSearchBtn">确定</button>
                         </div>
                         <div class="filter_top_right">
                             <span class="fp-text">
@@ -1136,7 +1145,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="filter_bottom_right">
+                        <div class="filter_bottom_right" th:with="check=${param.hasStock}">
                             <ul>
                                 <li>
                                     <a href="#">
@@ -1156,8 +1165,9 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a href="#">
-                                        <i></i>
+                                    <a href="javascript:;">
+                                        <!-- P189 仅显示有货：勾选传 hasStock=1，th:checked 按请求参数回显 -->
+                                        <input id="showHasStock" type="checkbox" th:checked="${#strings.equals(check,'1')}">
                                         仅显示有货
                                     </a>
                                 </li>
@@ -1885,9 +1895,9 @@
         return nUrl;
     }
 
-    // P186 搜索框：读取输入框内容，按 keyword 重新检索
+    // P186 搜索框：读取输入框内容，按 keyword 重新检索（替换而非追加，避免重复拼接 keyword）
     function searchByKeyword() {
-        searchProducts("keyword", $("#keywordInput").val());
+        location.href = replaceParamVal(location.href, "keyword", $("#keywordInput").val(), false);
     }
 
     // P187 页面排序：按 sort 字段与升降序替换 URL 参数后跳转
@@ -1896,6 +1906,24 @@
         var sort = $(this).attr("sort");
         sort = $(this).hasClass("desc") ? sort + "_asc" : sort + "_desc";
         location.href = replaceParamVal(location.href, "sort", sort, false);
+        return false;
+    });
+
+    // P189 价格区间搜索：把两个输入框的值拼成 from_to，替换 URL 中的 skuPrice 参数后跳转
+    $("#skuPriceSearchBtn").click(function () {
+        var from = $("#skuPriceFrom").val();
+        var to = $("#skuPriceTo").val();
+        var query = from + "_" + to;
+        location.href = replaceParamVal(location.href, "skuPrice", query, false);
+    });
+
+    // P189 仅显示有货：勾选传 hasStock=1，取消则从 URL 移除 hasStock 参数
+    $("#showHasStock").change(function () {
+        if ($(this).prop("checked")) {
+            location.href = replaceParamVal(location.href, "hasStock", 1, false);
+        } else {
+            location.href = location.href.replace(/([?&]hasStock=[^&]*)/, "$1").replace(/([?&])$/, "");
+        }
         return false;
     });
 

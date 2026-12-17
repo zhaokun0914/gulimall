@@ -727,6 +727,65 @@ public class GulimallSearchApplicationTests {
         assertTrue(html.contains("销量↓"));
     }
 
+    // ------------------------------------------------------------------
+    // 十三、P189 页面价格区间搜索测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证价格区间输入框与确定按钮，且按 skuPrice 参数回显上下限。
+     */
+    @Test
+    public void listPagePriceRangeRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
+        String html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        System.out.println("===== P189 价格区间渲染校验 =====");
+        assertTrue(html.contains("id=\"skuPriceFrom\""));
+        assertTrue(html.contains("id=\"skuPriceTo\""));
+        assertTrue(html.contains("id=\"skuPriceSearchBtn\""));
+        assertTrue(html.contains("var query = from + \"_\" + to;"));
+        assertTrue(html.contains("replaceParamVal(location.href, \"skuPrice\", query, false)"));
+        // 搜索框改为替换 keyword，避免重复拼接
+        assertTrue(html.contains("replaceParamVal(location.href, \"keyword\", $(\"#keywordInput\").val(), false)"));
+
+        // skuPrice=5000_6000：上下限分别回显到两个输入框
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为")
+                        .param("skuPrice", "5000_6000"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(html.contains("value=\"5000\""));
+        assertTrue(html.contains("value=\"6000\""));
+    }
+
+    /**
+     * 验证仅显示有货勾选框按 hasStock 参数回显选中状态。
+     */
+    @Test
+    public void listPageHasStockRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
+        String html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为")
+                        .param("hasStock", "1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        System.out.println("===== P189 有货回显校验 =====");
+        assertTrue(html.contains("id=\"showHasStock\" type=\"checkbox\" checked=\"checked\""));
+        assertTrue(html.contains("$(this).prop(\"checked\")"));
+        assertTrue(html.contains("hasStock=[^&]*"));
+
+        // 未带 hasStock 参数时不勾选
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertFalse(html.contains("id=\"showHasStock\" type=\"checkbox\" checked=\"checked\""));
+    }
+
     /**
      * 执行检索并打印 DSL、命中数与前几条结果。
      */

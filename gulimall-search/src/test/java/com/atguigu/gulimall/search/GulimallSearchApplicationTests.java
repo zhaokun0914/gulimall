@@ -819,6 +819,27 @@ public class GulimallSearchApplicationTests {
     }
 
     /**
+     * P191 URL 编码问题：属性值含空格时浏览器编码为 %20，Java URLEncoder 编为 +，
+     * 需统一为 %20 才能从查询串中正确移除该筛选条件。
+     */
+    @Test
+    public void listPageBreadcrumbNavUrlEncoding() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
+        String html = StringEscapeUtils.unescapeHtml(mockMvc.perform(
+                        get("/list.html?keyword=华为&attrs=16_HUAWEI%20Kirin%20970"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        System.out.println("===== P191 空格编码回显校验 =====");
+        assertTrue(html.contains("已选条件："));
+        // MockMvc 不解码 %20，真实浏览器会解码为空格，这里只校验属性项已生成
+        assertTrue(html.contains("HUAWEI"));
+        // 核心：含空格编码的 attrs 条件被正确移除，link 只保留编码后的 keyword
+        assertTrue(html.contains("href=\"/list.html?keyword=%E5%8D%8E%E4%B8%BA\""));
+        assertFalse(html.contains("attrs=16_HUAWEI"));
+    }
+
+    /**
      * 执行检索并打印 DSL、命中数与前几条结果。
      */
     private SearchResponse execute(String title, SearchSourceBuilder sourceBuilder) throws IOException {

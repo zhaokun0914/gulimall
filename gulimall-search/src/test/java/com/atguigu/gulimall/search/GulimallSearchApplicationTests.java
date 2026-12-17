@@ -666,6 +666,67 @@ public class GulimallSearchApplicationTests {
         assertTrue(html.contains("pn=\"4\""));
     }
 
+    // ------------------------------------------------------------------
+    // 十二、P187 页面排序功能测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证排序按钮渲染：无 sort 参数时综合排序默认高亮，且绑定了按 desc 类切换升降序的跳转脚本。
+     */
+    @Test
+    public void listPageSortRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        MvcResult mvcResult = mockMvc.perform(get("/list.html").param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String html = StringEscapeUtils.unescapeHtml(
+                mvcResult.getResponse().getContentAsString());
+        System.out.println("===== P187 排序按钮渲染校验 =====");
+        assertTrue(html.contains("sort=\"hotScore\""));
+        assertTrue(html.contains("sort=\"saleCount\""));
+        assertTrue(html.contains("sort=\"skuPrice\""));
+        assertTrue(html.contains("color:#FFF;border-color:#e4393c;background:#e4393c"));
+        assertTrue(html.contains("$(\".sort_a\").click"));
+        assertTrue(html.contains("sort = $(this).hasClass(\"desc\") ? sort + \"_asc\" : sort + \"_desc\""));
+    }
+
+    /**
+     * 验证 P188 排序字段回显：按 URL 的 sort 参数在服务端渲染出高亮样式、desc 类与升降序箭头。
+     */
+    @Test
+    public void listPageSortFieldEcho() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
+        // 价格降序：价格按钮高亮、带 desc 类和下箭头
+        String html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为")
+                        .param("sort", "skuPrice_desc"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        System.out.println("===== P188 排序字段回显校验 =====");
+        assertTrue(html.contains("class=\"sort_a desc\""));
+        assertTrue(html.contains("价格↓"));
+        assertTrue(html.contains("sort=\"skuPrice\""));
+
+        // 价格升序：上箭头，无 desc 类
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为")
+                        .param("sort", "skuPrice_asc"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(html.contains("价格↑"));
+        assertFalse(html.contains("价格↓"));
+
+        // 销量降序：下箭头渲染在销量按钮上
+        html = StringEscapeUtils.unescapeHtml(mockMvc.perform(get("/list.html")
+                        .param("keyword", "华为")
+                        .param("sort", "saleCount_desc"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(html.contains("销量↓"));
+    }
+
     /**
      * 执行检索并打印 DSL、命中数与前几条结果。
      */

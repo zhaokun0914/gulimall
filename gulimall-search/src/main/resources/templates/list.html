@@ -1033,10 +1033,20 @@
                 <div class="filter">
                     <!--综合排序-->
                     <div class="filter_top">
-                        <div class="filter_top_left">
-                            <a href="#">综合排序</a>
-                            <a href="#">销量</a>
-                            <a href="#">价格</a>
+                        <!-- P188 排序字段回显：th:with 声明 p=请求参数 sort，按 p 回显高亮样式、desc 类与升降序箭头 -->
+                        <div class="filter_top_left" th:inline="text" th:with="p=${param.sort}">
+                            <a href="javascript:"
+                               th:style="${#strings.isEmpty(p) or #strings.startsWith(p,'hotScore')} ? 'color:#FFF;border-color:#e4393c;background:#e4393c' : 'color:#333;border-color:#ccc;background:#fff'"
+                               th:class="${!#strings.isEmpty(p) and #strings.startsWith(p,'hotScore') and #strings.endsWith(p,'desc')} ? 'sort_a desc' : 'sort_a'"
+                               sort="hotScore">综合排序[[${!#strings.isEmpty(p) and #strings.startsWith(p,'hotScore') ? (#strings.endsWith(p,'desc') ? '↓' : '↑') : ''}]]</a>
+                            <a href="javascript:"
+                               th:style="${!#strings.isEmpty(p) and #strings.startsWith(p,'saleCount')} ? 'color:#FFF;border-color:#e4393c;background:#e4393c' : 'color:#333;border-color:#ccc;background:#fff'"
+                               th:class="${!#strings.isEmpty(p) and #strings.startsWith(p,'saleCount') and #strings.endsWith(p,'desc')} ? 'sort_a desc' : 'sort_a'"
+                               sort="saleCount">销量[[${!#strings.isEmpty(p) and #strings.startsWith(p,'saleCount') ? (#strings.endsWith(p,'desc') ? '↓' : '↑') : ''}]]</a>
+                            <a href="javascript:"
+                               th:style="${!#strings.isEmpty(p) and #strings.startsWith(p,'skuPrice')} ? 'color:#FFF;border-color:#e4393c;background:#e4393c' : 'color:#333;border-color:#ccc;background:#fff'"
+                               th:class="${!#strings.isEmpty(p) and #strings.startsWith(p,'skuPrice') and #strings.endsWith(p,'desc')} ? 'sort_a desc' : 'sort_a'"
+                               sort="skuPrice">价格[[${!#strings.isEmpty(p) and #strings.startsWith(p,'skuPrice') ? (#strings.endsWith(p,'desc') ? '↓' : '↑') : ''}]]</a>
                             <a href="#">评论分</a>
                             <a href="#">上架时间</a>
                         </div>
@@ -1879,6 +1889,15 @@
     function searchByKeyword() {
         searchProducts("keyword", $("#keywordInput").val());
     }
+
+    // P187 页面排序：按 sort 字段与升降序替换 URL 参数后跳转
+    // desc 类由 P188 的 th:class 在服务端回显：有 desc 则本次切升序，否则切降序
+    $(".sort_a").click(function () {
+        var sort = $(this).attr("sort");
+        sort = $(this).hasClass("desc") ? sort + "_asc" : sort + "_desc";
+        location.href = replaceParamVal(location.href, "sort", sort, false);
+        return false;
+    });
 
     // P186 分页跳转：页码写在自定义属性 pn 上，点击时替换 URL 中的 pageNum
     $(".page_a").click(function () {

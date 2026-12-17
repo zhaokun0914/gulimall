@@ -8,6 +8,7 @@ import com.atguigu.gulimall.search.service.MallSearchService;
 import com.atguigu.gulimall.search.vo.SearchParam;
 import com.atguigu.gulimall.search.vo.SearchResult;
 import lombok.Data;
+import org.apache.commons.lang.StringEscapeUtils;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.index.IndexResponse;
 import org.elasticsearch.action.search.SearchRequest;
@@ -559,6 +560,32 @@ public class GulimallSearchApplicationTests {
         assertTrue(html.contains("海思（Hisilicon）"));
         assertTrue(html.contains("手机"));
         assertFalse(html.contains("Apple iPhone 7 Plus"));
+    }
+
+    // ------------------------------------------------------------------
+    // 十、P185 页面筛选条件渲染测试
+    // ------------------------------------------------------------------
+
+    /**
+     * 验证品牌、分类、属性筛选链接都渲染成 searchProducts(name, value) 调用，
+     * 且页面包含按 ? 号决定用 & 还是 ? 拼接参数的跳转函数。
+     */
+    @Test
+    public void listPageFilterRender() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        MvcResult mvcResult = mockMvc.perform(get("/list.html").param("keyword", "华为"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String html = StringEscapeUtils.unescapeHtml(
+                mvcResult.getResponse().getContentAsString());
+        System.out.println("===== P185 筛选条件渲染校验 =====");
+        assertTrue(html.contains("function searchProducts(name, value)"));
+        assertTrue(html.contains("oldUrl.indexOf(\"?\")"));
+        assertTrue(html.contains("searchProducts('brandId',"));
+        assertTrue(html.contains("searchProducts('catalog3Id',"));
+        assertTrue(html.contains("searchProducts('attrs','15'+'_'+'"));
+        assertTrue(html.contains("searchProducts('attrs','16'+'_'+'"));
     }
 
     /**

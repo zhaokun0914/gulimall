@@ -785,6 +785,7 @@
                     <div class="sl_value">
                         <ul>
                             <li th:each="catalog : ${result.catalogs}"><a href="#"
+                                    th:attr="onclick=|javascript:searchProducts('catalog3Id','${catalog.catalogId}')|"
                                     th:text="${catalog.catalogName}">手机</a></li>
                         </ul>
                     </div>
@@ -798,7 +799,7 @@
                         <div class="sl_value_logo">
                             <ul>
                                 <li th:each="brand : ${result.brands}">
-                                    <a href="#">
+                                    <a href="#" th:attr="onclick=|javascript:searchProducts('brandId','${brand.brandId}')|">
                                         <img th:src="${brand.brandImg}" alt="">
                                         <div th:text="${brand.brandName}">华为(HUAWEI)</div>
                                     </a>
@@ -849,7 +850,10 @@
                     </div>
                     <div class="sl_value">
                         <ul>
-                            <li th:each="val : ${attr.attrValue}"><a href="#" th:text="${val}">5.56英寸及以上</a></li>
+                            <li th:each="val : ${attr.attrValue}">
+                                <a href="#" th:attr="onclick=|javascript:searchProducts('attrs','${attr.attrId}'+'_'+'${val}')|"
+                                   th:text="${val}">5.56英寸及以上</a>
+                            </li>
                         </ul>
                     </div>
                 </div>
@@ -1830,6 +1834,16 @@
 </div>
 
 <script>
+    // P185 页面筛选条件渲染：在原请求地址上拼接新的检索参数并跳转
+    function searchProducts(name, value) {
+        var oldUrl = location.href;
+        if (oldUrl.indexOf("?") !== -1) {
+            location.href = oldUrl + "&" + name + "=" + value;
+        } else {
+            location.href = oldUrl + "?" + name + "=" + value;
+        }
+    }
+
     $(".sl_ext a:nth-child(1)").hover(function(){
         $(this).children("b").stop(true).animate({top:"3px"},50);
         $(this).children("i").stop(true).animate({top:"-23px"},50)

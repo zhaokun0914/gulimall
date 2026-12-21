@@ -3,6 +3,8 @@ package com.atguigu.gulimall.product.vo;
 import lombok.Data;
 import lombok.ToString;
 
+import java.util.List;
+
 /**
  * spu 的一个销售属性：属性名及所有可选值
  */
@@ -15,7 +17,7 @@ public class SkuItemSaleAttrVo {
     private String attrName;
 
     /**
-     * 该销售属性的所有可选值，多个值用逗号拼接
+     * 每个可选值及其对应的 skuId 集合
      */
-    private String attrValues;
+    private List<AttrValueWithSkuIdVo> attrValues;
 }

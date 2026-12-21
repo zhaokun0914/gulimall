@@ -37,3 +37,10 @@ server:
 logging:
   level:
     com.atguigu.gulimall: info
+
+# 商品详情异步编排线程池
+gulimall:
+  thread:
+    core-size: 20
+    max-size: 200
+    keep-alive-time: 10

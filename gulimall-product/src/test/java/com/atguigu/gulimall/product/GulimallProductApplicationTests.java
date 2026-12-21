@@ -2,6 +2,8 @@ package com.atguigu.gulimall.product;
 
 import com.atguigu.gulimall.product.entity.BrandEntity;
 import com.atguigu.gulimall.product.service.BrandService;
+import com.atguigu.gulimall.product.service.SkuInfoService;
+import com.atguigu.gulimall.product.vo.SkuItemVo;
 import org.junit.Test;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -26,6 +28,18 @@ public class GulimallProductApplicationTests {
 
     @Autowired
     RedissonClient redissonClient;
+
+    @Autowired
+    SkuInfoService skuInfoService;
+
+    /**
+     * 商品详情异步编排：验证 sku 详情各项数据并行查询后合并完整
+     */
+    @Test
+    public void itemTest() throws Exception {
+        SkuItemVo item = skuInfoService.item(1L);
+        System.out.println(item);
+    }
 
     /**
      * 整合 Redisson：验证 RedissonClient 注入成功，并测试可重入锁 lock/unlock。

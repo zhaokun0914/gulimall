@@ -44,35 +44,4 @@ public class SkuItemVo {
      * 5、spu 的规格参数信息，按属性分组展示
      */
     private List<SpuItemAttrGroupVo> groupAttrs;
-
-    /**
-     * 一个销售属性：属性名 + 所有可选值
-     */
-    @Data
-    @ToString
-    public static class SkuItemSaleAttrVo {
-        private Long attrId;
-        private String attrName;
-        private List<String> attrValues;
-    }
-
-    /**
-     * 一个规格参数分组：分组名 + 组下的所有基本属性
-     */
-    @Data
-    @ToString
-    public static class SpuItemAttrGroupVo {
-        private String groupName;
-        private List<SpuBaseAttrVo> attrs;
-    }
-
-    /**
-     * 规格参数的基本属性：属性名 + 属性值
-     */
-    @Data
-    @ToString
-    public static class SpuBaseAttrVo {
-        private String attrName;
-        private String attrValue;
-    }
 }

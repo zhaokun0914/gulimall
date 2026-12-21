@@ -13,12 +13,25 @@ import org.springframework.util.StringUtils;
 
 import com.atguigu.gulimall.product.dao.SkuInfoDao;
 import com.atguigu.gulimall.product.entity.SkuInfoEntity;
+import com.atguigu.gulimall.product.service.AttrGroupService;
+import com.atguigu.gulimall.product.service.SkuImagesService;
 import com.atguigu.gulimall.product.service.SkuInfoService;
+import com.atguigu.gulimall.product.service.SpuInfoDescService;
 import com.atguigu.gulimall.product.vo.SkuItemVo;
+import org.springframework.beans.factory.annotation.Autowired;
 
 
 @Service("skuInfoService")
 public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> implements SkuInfoService {
+
+    @Autowired
+    private SkuImagesService skuImagesService;
+
+    @Autowired
+    private SpuInfoDescService spuInfoDescService;
+
+    @Autowired
+    private AttrGroupService attrGroupService;
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {
@@ -96,11 +109,27 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> i
     }
 
     /**
-     * 查询 sku 详情页所需的全部数据，具体查询逻辑见后续实现
+     * 查询 sku 详情页所需的全部数据（销售属性组合在后续实现）
      */
     @Override
     public SkuItemVo item(Long skuId) {
-        return new SkuItemVo();
+        SkuItemVo skuItemVo = new SkuItemVo();
+
+        // 1、sku 基本信息 pms_sku_info
+        SkuInfoEntity info = getById(skuId);
+        skuItemVo.setInfo(info);
+
+        // 2、sku 图片信息 pms_sku_images
+        skuItemVo.setImages(skuImagesService.getImagesBySkuId(skuId));
+
+        // 4、spu 介绍 pms_spu_info_desc
+        skuItemVo.setDesc(spuInfoDescService.getById(info.getSpuId()));
+
+        // 5、spu 规格参数：属性分组及其分组下的属性名和属性值
+        skuItemVo.setGroupAttrs(
+                attrGroupService.getAttrGroupWithAttrsBySpuId(info.getSpuId(), info.getCatalogId()));
+
+        return skuItemVo;
     }
 
 }

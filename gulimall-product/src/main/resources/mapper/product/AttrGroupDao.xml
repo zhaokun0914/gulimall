@@ -13,5 +13,19 @@
         <result property="catelogId" column="catelog_id"/>
     </resultMap>
 
+        <id property="groupName" column="attr_group_name"/>
+        <collection property="attrs" ofType="com.atguigu.gulimall.product.vo.Attr">
+            <result property="attrName" column="attr_name"/>
+            <result property="attrValue" column="attr_value"/>
+        </collection>
+    </resultMap>
+
+    <select id="getAttrGroupWithAttrsBySpuId" resultMap="spuItemAttrGroupVo">
+        SELECT ag.attr_group_name, pav.attr_name, pav.attr_value
+        FROM pms_attr_group ag
+        LEFT JOIN pms_attr_attrgroup_relation aagr ON ag.attr_group_id = aagr.attr_group_id
+        LEFT JOIN pms_product_attr_value pav ON aagr.attr_id = pav.attr_id
+        WHERE ag.catelog_id = #{catalogId} AND pav.spu_id = #{spuId}
+    </select>
 
 </mapper>

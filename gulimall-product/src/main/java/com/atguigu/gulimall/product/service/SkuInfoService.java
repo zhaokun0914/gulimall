@@ -3,6 +3,7 @@ package com.atguigu.gulimall.product.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.product.entity.SkuInfoEntity;
+import com.atguigu.gulimall.product.vo.SkuItemVo;
 
 import java.util.List;
 import java.util.Map;
@@ -26,5 +27,10 @@ public interface SkuInfoService extends IService<SkuInfoEntity> {
      * 查询指定 SPU 下的所有 SKU
      */
     List<SkuInfoEntity> getSkusBySpuId(Long spuId);
+
+    /**
+     * 查询 sku 详情页所需的全部数据
+     */
+    SkuItemVo item(Long skuId);
 }
 

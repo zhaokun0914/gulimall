@@ -14,6 +14,7 @@ import org.springframework.util.StringUtils;
 import com.atguigu.gulimall.product.dao.SkuInfoDao;
 import com.atguigu.gulimall.product.entity.SkuInfoEntity;
 import com.atguigu.gulimall.product.service.SkuInfoService;
+import com.atguigu.gulimall.product.vo.SkuItemVo;
 
 
 @Service("skuInfoService")
@@ -92,6 +93,14 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> i
     public List<SkuInfoEntity> getSkusBySpuId(Long spuId) {
         return this.baseMapper.selectList(
                 new QueryWrapper<SkuInfoEntity>().eq("spu_id", spuId));
+    }
+
+    /**
+     * 查询 sku 详情页所需的全部数据，具体查询逻辑见后续实现
+     */
+    @Override
+    public SkuItemVo item(Long skuId) {
+        return new SkuItemVo();
     }
 
 }

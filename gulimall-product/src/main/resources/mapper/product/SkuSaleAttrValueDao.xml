@@ -13,5 +13,15 @@
         <result property="attrSort" column="attr_sort"/>
     </resultMap>
 
+    <!-- spu 下所有 sku 的销售属性组合：同一属性的多个值用逗号拼接并去重 -->
+    <select id="getSaleAttrsBySpuId" resultType="com.atguigu.gulimall.product.vo.SkuItemSaleAttrVo">
+        SELECT sav.attr_id         AS attrId,
+               sav.attr_name       AS attrName,
+               GROUP_CONCAT(DISTINCT sav.attr_value) AS attrValues
+        FROM pms_sku_info info
+        LEFT JOIN pms_sku_sale_attr_value sav ON info.sku_id = sav.sku_id
+        WHERE info.spu_id = #{spuId}
+        GROUP BY sav.attr_id, sav.attr_name
+    </select>
 
 </mapper>

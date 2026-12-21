@@ -16,6 +16,7 @@ import com.atguigu.gulimall.product.entity.SkuInfoEntity;
 import com.atguigu.gulimall.product.service.AttrGroupService;
 import com.atguigu.gulimall.product.service.SkuImagesService;
 import com.atguigu.gulimall.product.service.SkuInfoService;
+import com.atguigu.gulimall.product.service.SkuSaleAttrValueService;
 import com.atguigu.gulimall.product.service.SpuInfoDescService;
 import com.atguigu.gulimall.product.vo.SkuItemVo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,9 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> i
 
     @Autowired
     private SkuImagesService skuImagesService;
+
+    @Autowired
+    private SkuSaleAttrValueService skuSaleAttrValueService;
 
     @Autowired
     private SpuInfoDescService spuInfoDescService;
@@ -109,7 +113,7 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> i
     }
 
     /**
-     * 查询 sku 详情页所需的全部数据（销售属性组合在后续实现）
+     * 查询 sku 详情页所需的全部数据
      */
     @Override
     public SkuItemVo item(Long skuId) {
@@ -121,6 +125,9 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> i
 
         // 2、sku 图片信息 pms_sku_images
         skuItemVo.setImages(skuImagesService.getImagesBySkuId(skuId));
+
+        // 3、spu 的销售属性组合：当前 spu 下所有 sku 涉及的属性及可选值
+        skuItemVo.setSaleAttr(skuSaleAttrValueService.getSaleAttrsBySpuId(info.getSpuId()));
 
         // 4、spu 介绍 pms_spu_info_desc
         skuItemVo.setDesc(spuInfoDescService.getById(info.getSpuId()));

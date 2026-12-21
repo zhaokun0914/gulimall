@@ -13,6 +13,8 @@
         <result property="catelogId" column="catelog_id"/>
     </resultMap>
 
+    <!-- spu 规格参数：一个分组下包含多个属性名和属性值 -->
+    <resultMap id="spuItemAttrGroupVo" type="com.atguigu.gulimall.product.vo.SpuItemAttrGroupVo">
         <id property="groupName" column="attr_group_name"/>
         <collection property="attrs" ofType="com.atguigu.gulimall.product.vo.Attr">
             <result property="attrName" column="attr_name"/>

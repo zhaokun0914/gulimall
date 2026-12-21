@@ -8,8 +8,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
-import java.util.concurrent.ExecutionException;
-
 /**
  * 商品详情页页面跳转
  */
@@ -23,7 +21,7 @@ public class ItemController {
      * 展示当前 sku 的详情页面：item.gulimall.com/{skuId}.html
      */
     @GetMapping("/{skuId}.html")
-    public String skuItem(@PathVariable("skuId") Long skuId, Model model) throws ExecutionException, InterruptedException {
+    public String skuItem(@PathVariable("skuId") Long skuId, Model model) {
         System.out.println("准备查询" + skuId + "的详情");
         SkuItemVo vo = skuInfoService.item(skuId);
         model.addAttribute("item", vo);

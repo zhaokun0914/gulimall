@@ -1751,6 +1751,31 @@
 			// 先清除所有销售属性值的选中样式，再为当前 sku 选中的属性加红框
 			$(".skuAttrValue").parent().css("border", "1px solid #ccc");
 			$(".skuAttrValue.check").parent().css("border", "1px solid red");
+
+			// 点击销售属性值：与同行已选中的其他属性值求交集，跳转到对应 sku 详情页
+			$(".skuAttrValue").click(function () {
+				$(this).addClass("click");
+				// 取消同一销售属性下其他值的选中状态
+				$(this).parent().parent().find(".skuAttrValue").removeClass("check");
+
+				var skus = [];
+				// 当前点击的属性值对应的 sku 集合
+				skus.push($(this).attr("skuids").split(","));
+				// 其他销售属性已选中的值对应的 sku 集合
+				$(".skuAttrValue.check").each(function () {
+					skus.push($(this).attr("skuids").split(","));
+				});
+
+				// 迭代求所有 sku 集合的交集
+				var result = skus.length > 1 ? $(skus[0]).filter(skus[1]) : $(skus[0]);
+				for (var i = 2; i < skus.length; i++) {
+					result = $(result).filter(skus[i]);
+				}
+
+				if (result.length > 0) {
+					location.href = "/" + result[0] + ".html";
+				}
+			});
 		});
 	</script>
 

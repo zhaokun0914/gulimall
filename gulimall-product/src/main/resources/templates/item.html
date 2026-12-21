@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html xmlns:th="http://www.thymeleaf.org">
 
 	<head>
 		<meta charset="UTF-8">
@@ -429,11 +429,11 @@
 
 					<div class="imgbox">
 						<div class="probox">
-							<img class="img1" alt="" src="/static/item/img/59ded626N7c4cb0a3.jpg">
+							<img class="img1" alt="" th:src="${item.info.skuDefaultImg}" src="/static/item/img/59ded626N7c4cb0a3.jpg">
 							<div class="hoverbox"></div>
 						</div>
 						<div class="showbox">
-							<img class="img1" alt="" src="/static/item/img/59ded626N7c4cb0a3.jpg">
+							<img class="img1" alt="" th:src="${item.info.skuDefaultImg}" src="/static/item/img/59ded626N7c4cb0a3.jpg">
 						</div>
 					</div>
 
@@ -441,15 +441,9 @@
 
 						<div class="box-lh-one">
 							<ul>
-								<li><img src="/static/item/img/59ded62eN64a9784c.jpg" /></li>
-								<li><img src="/static/item/img/59ded626Ne3c69b70.jpg" /></li>
-								<li><img src="/static/item/img/59ded626N7c4cb0a3.jpg" /></li>
-								<li><img src="/static/item/img/59ded626Ne3c69b70.jpg" /></li>
-								<li><img src="/static/item/img/59ded62dN7e28abc5 (1).jpg" /></li>
-								<li><img src="/static/item/img/59ded62cN6e9ac17c.jpg" /></li>
-								<li><img src="/static/item/img/59ded620Nfc0ab489.jpg" /></li>
-								<li><img src="/static/item/img/59ded60eN3110f3a8.jpg" /></li>
-								<li><img src="/static/item/img/59ded62dNfed003a8.jpg" /></li>
+								<li th:each="image : ${item.images}" th:if="${!#strings.isEmpty(image.imgUrl)}">
+									<img th:src="${image.imgUrl}" src="/static/item/img/59ded626N7c4cb0a3.jpg" />
+								</li>
 							</ul>
 						</div>
 						<div id="left">
@@ -479,11 +473,11 @@
 
 					</div>
 					<div class="box-two">
-						<div class="box-name">
+						<div class="box-name" th:text="${item.info.skuTitle}">
 							华为 HUAWEI Mate 10 6GB+128GB 亮黑色 移动联通电信4G手机 双卡双待
 						</div>
-						<div class="box-hide">预订用户预计11月30日左右陆续发货！麒麟970芯片！AI智能拍照！
-							<a href=""><u>华为 HUAWEI Mate 10 Pro 10:08 限时限量抢！</u></a>
+						<div class="box-hide" th:text="${item.info.skuSubtitle}">
+							预订用户预计11月30日左右陆续发货！麒麟970芯片！AI智能拍照！
 						</div>
 						<div class="box-yuyue">
 							<div class="yuyue-one">
@@ -509,7 +503,7 @@
 								<li>京东价</li>
 								<li>
 									<span>￥</span>
-									<span>4499.00</span>
+									<span th:text="${#numbers.formatDecimal(item.info.price, 3, 2)}">4499.00</span>
 								</li>
 								<li>
 									预约享资格
@@ -587,7 +581,7 @@
 
 								</li>
 								<li>
-									<span>无货</span>， 此商品暂时售完
+									<span th:text="${item.hasStock} ? '有货' : '无货'">无货</span>， 此商品暂时售完
 								</li>
 							</ul>
 						</div>
@@ -600,51 +594,11 @@
 							</ul>
 						</div>
 						<div class="box-attr-3">
-							<div class="box-attr clear">
+							<div class="box-attr clear" th:each="attr : ${item.saleAttr}">
 								<dl>
-									<dt>选择颜色</dt>
-									<dd>
-										<a href="#">
-											<img src="/static/item/img/59ddfcb1Nc3edb8f1.jpg" /> 摩卡金
-										</a>
-									</dd>
-									<dd>
-										<a href="#">
-											<img src="/static/item/img/59ded62eN64a9784c.jpg" /> 亮黑色
-										</a>
-									</dd>
-									<dd>
-										<a href="#">
-											<img src="/static/item/img/59ddfcb1Nc3edb8f1.jpg" /> 香槟金
-										</a>
-									</dd>
-									<dd>
-										<a href="#">
-											<img src="/static/item/img/59ded682N99d4efcc.jpg" /> 樱粉金
-										</a>
-									</dd>
-								</dl>
-							</div>
-							<div class="box-attr-2 clear">
-								<dl>
-									<dt>选择版本</dt>
-									<dd>
-										<a href="#">标准版</a>
-									</dd>
-									<dd>
-										<a href="#">套装版</a>
-									</dd>
-								</dl>
-							</div>
-
-							<div class="box-attr-2 clear">
-								<dl>
-									<dt>选择内存</dt>
-									<dd>
-										<a href="#">64GB</a>
-									</dd>
-									<dd>
-										<a href="#">128GB</a>
+									<dt th:text="${attr.attrName}">选择颜色</dt>
+									<dd th:each="val : ${#strings.listSplit(attr.attrValues, ',')}">
+										<a href="#"><span th:text="${val}">亮黑色</span></a>
 									</dd>
 								</dl>
 							</div>
@@ -901,6 +855,11 @@
 										</tr>
 									</table>
 									<img class="xiaoguo" src="/static/item/img/5a0d4181Nf70c5ebf.jpg" />
+									<div class="desc-images">
+										<img th:each="desc : ${#strings.listSplit(item.desc.description, ',')}"
+											 th:src="${desc}" src="/static/item/img/5a084a1aNa1aa0a71.jpg"
+											 alt="商品介绍" style="width: 100%;" />
+									</div>
 									<div class="guiGebox guiGebox1">
 										<div class="guiGe">
 											<h3>主体</h3>
@@ -1159,7 +1118,18 @@
 								</div>
 							</li>
 							<li class="baozhuang actives" id="li2">
-								<div class="guiGebox">
+								<div class="guiGebox" th:each="group : ${item.groupAttrs}">
+									<div class="guiGe">
+										<h3 th:text="${group.groupName}">主体</h3>
+										<dl>
+											<div th:each="attr : ${group.attrs}">
+												<dt th:text="${attr.attrName}">品牌</dt>
+												<dd th:text="${attr.attrValue}">华为(HUAWEI)</dd>
+											</div>
+										</dl>
+									</div>
+								</div>
+								<div class="guiGebox" th:remove="all">
 									<div class="guiGe">
 										<h3>主体</h3>
 										<dl>

@@ -65,6 +65,12 @@ spring:
           uri: lb://gulimall-search
           predicates:
             - Host=search.gulimall.com
+
+        # 认证服务路由：auth.gulimall.com 转发到认证中心
+        - id: gulimall_auth_route
+          uri: lb://gulimall-auth-server
+          predicates:
+            - Host=auth.gulimall.com
 server:
   port: 88
   # 让网关识别 nginx 转发的 X-Forwarded-* 头，拿到真实客户端 IP / 协议

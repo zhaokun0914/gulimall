@@ -14,7 +14,7 @@ import java.util.Map;
  *
  * 通过阿里云云市场的短信 API 发送验证码，host、path、appcode 等从配置中心读取。
  */
-@ConfigurationProperties(prefix = "alibaba.sms")
+@ConfigurationProperties(prefix = "spring.cloud.alicloud.sms")
 @Data
 @Component
 public class SmsComponent {

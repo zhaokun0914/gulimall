@@ -4,16 +4,23 @@ import com.atguigu.common.constant.AuthServerConstant;
 import com.atguigu.common.exception.BizCodeEnume;
 import com.atguigu.common.utils.R;
 import com.atguigu.gulimall.auth.feign.ThirdPartFeignService;
+import com.atguigu.gulimall.auth.vo.UserRegistVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.StringUtils;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import javax.validation.Valid;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * 认证服务控制器。
@@ -71,6 +78,26 @@ public class LoginController {
         thirdPartFeignService.sendCode(phone, code);
 
         return R.ok();
+    }
+
+    /**
+     * 处理注册表单提交。
+     *
+     * 数据校验不通过时将错误信息放入 flash 属性并重定向回注册页；
+     * 这里使用重定向而不是转发，避免表单 POST 转发到只接受 GET 的 /reg.html 报错，
+     * 同时避免用户刷新页面时重复提交表单。
+     */
+    @PostMapping("/regist")
+    public String regist(@Valid UserRegistVo vo, BindingResult result, RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            Map<String, String> errors = result.getFieldErrors().stream()
+                    .collect(Collectors.toMap(FieldError::getField, FieldError::getDefaultMessage));
+            redirectAttributes.addFlashAttribute("errors", errors);
+            return "redirect:http://auth.gulimall.com/reg.html";
+        }
+
+        // 校验通过，后续在这里校验验证码并远程调用会员服务完成注册
+        return "redirect:http://auth.gulimall.com/login.html";
     }
 
 }

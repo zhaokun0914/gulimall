@@ -1,6 +1,7 @@
 package com.atguigu.gulimall.thirdparty;
 
 import com.aliyun.oss.OSS;
+import com.atguigu.gulimall.thirdparty.component.SmsComponent;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,14 @@ public class GulimallThirdPartyApplicationTests {
 
     @Autowired
     OSS ossClient;
+
+    @Autowired
+    SmsComponent smsComponent;
+
+    @Test
+    public void sendSmsTest() {
+        smsComponent.sendCode("15727328076", "12345");
+    }
 
     @Test
     public void uploadTest() {

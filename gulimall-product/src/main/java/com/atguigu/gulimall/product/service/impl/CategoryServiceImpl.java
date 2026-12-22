@@ -12,6 +12,7 @@ import com.atguigu.gulimall.product.vo.Catelog2Vo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.redisson.api.RLock;
@@ -29,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 
+@Slf4j
 @Service("categoryService")
 public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity> implements CategoryService {
 
@@ -111,7 +113,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
     @Cacheable(cacheNames = {"category"}, key = "'level1Categorys'")
     @Override
     public List<CategoryEntity> getLevel1Categorys() {
-        System.out.println("getLevel1Categorys 查询数据库...");
+        log.info("getLevel1Categorys 查询数据库...");
         return baseMapper.selectList(new QueryWrapper<CategoryEntity>().eq("parent_cid", 0));
     }
 
@@ -122,7 +124,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
     @Cacheable(value = "category", key = "#root.method.name")
     @Override
     public Map<String, List<Catelog2Vo>> getCatalogJson() {
-        System.out.println("getCatalogJson 查询数据库...");
+        log.info("getCatalogJson 查询数据库...");
         return getCatalogJsonFromDb();
     }
 
@@ -159,7 +161,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
         // 1. 占坑：setnx，只有一个请求能设置成功
         Boolean locked = ops.setIfAbsent("lock", uuid, 300, TimeUnit.SECONDS);
         if (Boolean.TRUE.equals(locked)) {
-            System.out.println("获取分布式锁成功...");
+            log.info("获取分布式锁成功...");
             // 2. 设置过期时间，必须和加锁是同步的，原子的
             // 双重检查：等待锁期间可能已有请求回填了缓存，避免重复查库
             String catalogJson = ops.get("catalogJson");
@@ -177,12 +179,13 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
                 stringRedisTemplate.execute(new DefaultRedisScript<>(lua, Long.class), Collections.singletonList("lock"), uuid);
             }
         }
-        System.out.println("获取分布式锁失败...等待重试");
+        log.info("获取分布式锁失败...等待重试");
         // 2. 没抢到锁：休眠 100ms 后自旋重试
         try {
             Thread.sleep(100);
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            Thread.currentThread().interrupt();
+            log.error("分布式锁等待被中断", e);
         }
         return getCatalogJsonFromDbWithRedisLock();
     }
@@ -206,7 +209,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryDao, CategoryEntity
 
     /** 真正查询数据库并组装三级分类数据 */
     private Map<String, List<Catelog2Vo>> getCatalogJsonFromDb() {
-        System.out.println("查数据库");
+        log.info("查数据库");
         // 一次性查出所有分类并按父 id 分组，后面逐级组装时无需重复查库
         Map<Long, List<CategoryEntity>> childrenByParentId = baseMapper.selectList(null).stream()
                 .collect(Collectors.groupingBy(CategoryEntity::getParentCid));

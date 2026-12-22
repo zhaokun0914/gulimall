@@ -2,6 +2,7 @@ package com.atguigu.gulimall.product.web;
 
 import com.atguigu.gulimall.product.service.SkuInfoService;
 import com.atguigu.gulimall.product.vo.SkuItemVo;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 /**
  * 商品详情页页面跳转
  */
+@Slf4j
 @Controller
 public class ItemController {
 
@@ -22,7 +24,7 @@ public class ItemController {
      */
     @GetMapping("/{skuId}.html")
     public String skuItem(@PathVariable("skuId") Long skuId, Model model) {
-        System.out.println("准备查询" + skuId + "的详情");
+        log.info("准备查询 {} 的详情", skuId);
         SkuItemVo vo = skuInfoService.item(skuId);
         model.addAttribute("item", vo);
         return "item";

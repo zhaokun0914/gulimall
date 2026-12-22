@@ -3,6 +3,7 @@ package com.atguigu.gulimall.product.web;
 import com.atguigu.gulimall.product.entity.CategoryEntity;
 import com.atguigu.gulimall.product.service.CategoryService;
 import com.atguigu.gulimall.product.vo.Catelog2Vo;
+import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RCountDownLatch;
 import org.redisson.api.RLock;
 import org.redisson.api.RReadWriteLock;
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * 商城首页页面跳转
  */
+@Slf4j
 @Controller
 public class IndexController {
 
@@ -64,7 +66,7 @@ public class IndexController {
         // 保存数据
         ops.set("hello", "world_" + UUID.randomUUID().toString());
         // 查询数据
-        System.out.println("之前保存的数据：" + ops.get("hello"));
+        log.info("之前保存的数据：{}", ops.get("hello"));
         return "hello";
     }
 
@@ -81,15 +83,16 @@ public class IndexController {
         RLock wLock = readWriteLock.writeLock();
         try {
             wLock.lock();
-            System.out.println("写锁加锁成功..." + Thread.currentThread().getId());
+            log.info("写锁加锁成功...{}", Thread.currentThread().getId());
             s = UUID.randomUUID().toString();
             ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
             ops.set("writeValue", s);
             TimeUnit.SECONDS.sleep(30);
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            Thread.currentThread().interrupt();
+            log.error("写锁等待被中断", e);
         } finally {
-            System.out.println("写锁释放..." + Thread.currentThread().getId());
+            log.info("写锁释放...{}", Thread.currentThread().getId());
             wLock.unlock();
         }
         return s;
@@ -108,14 +111,15 @@ public class IndexController {
         RLock rLock = readWriteLock.readLock();
         try {
             rLock.lock();
-            System.out.println("读锁加锁成功..." + Thread.currentThread().getId());
+            log.info("读锁加锁成功...{}", Thread.currentThread().getId());
             ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
             s = ops.get("writeValue");
             TimeUnit.SECONDS.sleep(30);
         } catch (InterruptedException e) {
-            e.printStackTrace();
+            Thread.currentThread().interrupt();
+            log.error("读锁等待被中断", e);
         } finally {
-            System.out.println("读锁释放..." + Thread.currentThread().getId());
+            log.info("读锁释放...{}", Thread.currentThread().getId());
             rLock.unlock();
         }
         return s;

@@ -31,10 +31,10 @@ public class LoginController {
     StringRedisTemplate stringRedisTemplate;
 
     /**
-     * 发送短信验证码，带 60 秒防刷校验。
+     * 发送短信验证码，带 60 秒防刷与 5 分钟最多 3 次校验。
      *
      * Redis 中 key 为手机号，value 为“验证码_发送时间戳”，验证码 10 分钟有效。
-     * 若距上次发送不足 60 秒则直接返回错误。
+     * 若距上次发送不足 60 秒，或 5 分钟内发送已达 3 次，则直接返回错误。
      */
     @ResponseBody
     @PostMapping("/sms/sendCode")
@@ -50,13 +50,24 @@ public class LoginController {
             }
         }
 
-        // 2、生成验证码并以 code_时间戳 存入 Redis，10 分钟有效
+        // 2、频率限制：同一手机号 5 分钟内最多发送 3 次
+        String countKey = AuthServerConstant.SMS_CODE_COUNT_CACHE_PREFIX + phone;
+        Long sendCount = stringRedisTemplate.opsForValue().increment(countKey);
+        if (sendCount != null && sendCount == 1) {
+            stringRedisTemplate.expire(countKey, 5, TimeUnit.MINUTES);
+        }
+        if (sendCount != null && sendCount > 3) {
+            return R.error(BizCodeEnume.SMS_CODE_EXCEPTION.getCode(),
+                    BizCodeEnume.SMS_CODE_EXCEPTION.getMsg());
+        }
+
+        // 3、生成验证码并以 code_时间戳 存入 Redis，10 分钟有效
         String code = UUID.randomUUID().toString().substring(0, 5);
         String codeAndTime = code + "_" + System.currentTimeMillis();
         stringRedisTemplate.opsForValue()
                 .set(AuthServerConstant.SMS_CODE_CACHE_PREFIX + phone, codeAndTime, 10, TimeUnit.MINUTES);
 
-        // 3、远程调用第三方服务发送短信
+        // 4、远程调用第三方服务发送短信
         thirdPartFeignService.sendCode(phone, code);
 
         return R.ok();

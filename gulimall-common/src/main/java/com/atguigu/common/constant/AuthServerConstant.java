@@ -10,4 +10,9 @@ public class AuthServerConstant {
      */
     public static final String SMS_CODE_CACHE_PREFIX = "sms:code:";
 
+    /**
+     * 短信验证码发送次数在 Redis 中的 key 前缀，拼接手机号后作为完整 key。
+     */
+    public static final String SMS_CODE_COUNT_CACHE_PREFIX = "sms:code:count:";
+
 }

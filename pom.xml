@@ -75,6 +75,12 @@
                 <artifactId>redisson</artifactId>
                 <version>3.13.4</version>
             </dependency>
+            <!-- 短信接口通过 APPCODE 调用云市场 API 所需的 HttpClient -->
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>4.5.13</version>
+            </dependency>
             <!-- BCrypt 密码加密（MD5 + 随机盐值） -->
             <dependency>
                 <groupId>org.springframework.security</groupId>

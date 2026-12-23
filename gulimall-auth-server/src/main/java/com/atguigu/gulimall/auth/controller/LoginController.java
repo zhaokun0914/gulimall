@@ -3,6 +3,7 @@ package com.atguigu.gulimall.auth.controller;
 import com.atguigu.common.constant.AuthServerConstant;
 import com.atguigu.common.exception.BizCodeEnume;
 import com.atguigu.common.utils.R;
+import com.atguigu.gulimall.auth.feign.MemberFeignService;
 import com.atguigu.gulimall.auth.feign.ThirdPartFeignService;
 import com.atguigu.gulimall.auth.vo.UserRegistVo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ public class LoginController {
 
     @Autowired
     ThirdPartFeignService thirdPartFeignService;
+
+    @Autowired
+    MemberFeignService memberFeignService;
 
     @Autowired
     StringRedisTemplate stringRedisTemplate;
@@ -105,8 +109,17 @@ public class LoginController {
             if (code.equals(redisCode.split("_")[0])) {
                 // 验证码通过后立即删除，令牌只能使用一次
                 stringRedisTemplate.delete(AuthServerConstant.SMS_CODE_CACHE_PREFIX + vo.getPhone());
-                // 后续在这里远程调用会员服务完成注册
-                return "redirect:http://auth.gulimall.com/login.html";
+                // 验证码通过，远程调用会员服务完成注册
+                R r = memberFeignService.regist(vo);
+                if (r.getCode() == 0) {
+                    // 注册成功，重定向到登录页
+                    return "redirect:http://auth.gulimall.com/login.html";
+                }
+                // 注册失败（用户名或手机号已存在），将错误信息带回注册页展示
+                Map<String, String> errors = new HashMap<>();
+                errors.put("msg", (String) r.get("msg"));
+                redirectAttributes.addFlashAttribute("errors", errors);
+                return "redirect:http://auth.gulimall.com/reg.html";
             }
         }
 

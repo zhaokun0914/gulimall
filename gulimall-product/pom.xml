@@ -34,11 +34,6 @@
             <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-
         <!-- Spring Cache：缓存抽象，配合 Redis 简化缓存开发 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

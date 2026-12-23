@@ -53,7 +53,10 @@ public class MemberController {
     public R login(@RequestBody MemberLoginVo vo) {
         MemberEntity entity = memberService.login(vo);
         if (entity != null) {
-            return R.ok();
+            // 只返回可放入 Session 的会员信息，避免泄露密码
+            MemberRespVo respVo = new MemberRespVo();
+            BeanUtils.copyProperties(entity, respVo);
+            return R.ok().setData(respVo);
         }
         return R.error(BizCodeEnume.LOGINACCT_PASSWORD_INVALID_EXCEPTION.getCode(),
                 BizCodeEnume.LOGINACCT_PASSWORD_INVALID_EXCEPTION.getMsg());

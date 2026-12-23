@@ -1,8 +1,10 @@
 package com.atguigu.gulimall.auth.controller;
 
+import com.alibaba.fastjson.TypeReference;
 import com.atguigu.common.constant.AuthServerConstant;
 import com.atguigu.common.exception.BizCodeEnume;
 import com.atguigu.common.utils.R;
+import com.atguigu.common.vo.MemberRespVo;
 import com.atguigu.gulimall.auth.config.OauthProperties;
 import com.atguigu.gulimall.auth.feign.MemberFeignService;
 import com.atguigu.gulimall.auth.feign.ThirdPartFeignService;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import javax.servlet.http.HttpSession;
 import javax.validation.Valid;
 import java.util.HashMap;
 import java.util.Map;
@@ -50,10 +53,13 @@ public class LoginController {
     OauthProperties oauthProperties;
 
     /**
-     * 登录页：将 GitHub / 微博应用的 Client ID 传入模板，避免前端硬编码。
+     * 登录页：已登录直接跳回商城首页，否则将 GitHub / 微博应用的 Client ID 传入模板。
      */
     @GetMapping({"/", "/login.html"})
-    public String loginPage(Model model) {
+    public String loginPage(Model model, HttpSession session) {
+        if (session.getAttribute(AuthServerConstant.LOGIN_USER) != null) {
+            return "redirect:http://gulimall.com";
+        }
         model.addAttribute("githubClientId", oauthProperties.getGithub().getClientId());
         model.addAttribute("weiboClientId", oauthProperties.getWeibo().getClientId());
         return "login";
@@ -149,12 +155,15 @@ public class LoginController {
     /**
      * 处理登录表单提交。
      *
-     * 远程调用会员服务校验账号密码，成功跳转商城首页，失败将错误信息带回登录页。
+     * 远程调用会员服务校验账号密码，成功后将会员信息写入共享 Session 并跳转商城首页，
+     * 失败将错误信息带回登录页。
      */
     @PostMapping("/login")
-    public String login(UserLoginVo vo, RedirectAttributes redirectAttributes) {
+    public String login(UserLoginVo vo, RedirectAttributes redirectAttributes, HttpSession session) {
         R r = memberFeignService.login(vo);
         if (r.getCode() == 0) {
+            MemberRespVo member = r.getData(new TypeReference<MemberRespVo>() {});
+            session.setAttribute(AuthServerConstant.LOGIN_USER, member);
             return "redirect:http://gulimall.com";
         }
 

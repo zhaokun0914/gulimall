@@ -17,5 +17,9 @@
         <result property="note" column="note"/>
     </resultMap>
 
+	<!-- 获取默认会员等级 -->
+	<select id="getDefaultLevel" resultMap="memberLevelMap">
+		SELECT * FROM ums_member_level WHERE default_status = 1
+	</select>
 
 </mapper>

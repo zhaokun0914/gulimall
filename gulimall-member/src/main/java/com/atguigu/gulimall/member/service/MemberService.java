@@ -3,6 +3,9 @@ package com.atguigu.gulimall.member.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.member.entity.MemberEntity;
+import com.atguigu.gulimall.member.exception.PhoneExistException;
+import com.atguigu.gulimall.member.exception.UserNameExistException;
+import com.atguigu.gulimall.member.vo.MemberRegistVo;
 
 import java.util.Map;
 
@@ -16,5 +19,20 @@ import java.util.Map;
 public interface MemberService extends IService<MemberEntity> {
 
     PageUtils queryPage(Map<String, Object> params);
+
+    /**
+     * 会员注册
+     */
+    void regist(MemberRegistVo vo);
+
+    /**
+     * 检查手机号是否唯一，不唯一抛出 PhoneExistException
+     */
+    void checkPhoneUnique(String phone) throws PhoneExistException;
+
+    /**
+     * 检查用户名是否唯一，不唯一抛出 UserNameExistException
+     */
+    void checkUserNameUnique(String userName) throws UserNameExistException;
 }
 

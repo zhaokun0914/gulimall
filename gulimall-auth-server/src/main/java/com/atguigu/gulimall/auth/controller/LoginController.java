@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import javax.validation.Valid;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -96,8 +97,23 @@ public class LoginController {
             return "redirect:http://auth.gulimall.com/reg.html";
         }
 
-        // 校验通过，后续在这里校验验证码并远程调用会员服务完成注册
-        return "redirect:http://auth.gulimall.com/login.html";
+        // 校验短信验证码
+        String code = vo.getCode();
+        String redisCode = stringRedisTemplate.opsForValue()
+                .get(AuthServerConstant.SMS_CODE_CACHE_PREFIX + vo.getPhone());
+        if (!StringUtils.isEmpty(redisCode)) {
+            if (code.equals(redisCode.split("_")[0])) {
+                // 验证码通过后立即删除，令牌只能使用一次
+                stringRedisTemplate.delete(AuthServerConstant.SMS_CODE_CACHE_PREFIX + vo.getPhone());
+                // 后续在这里远程调用会员服务完成注册
+                return "redirect:http://auth.gulimall.com/login.html";
+            }
+        }
+
+        Map<String, String> errors = new HashMap<>();
+        errors.put("code", "验证码错误");
+        redirectAttributes.addFlashAttribute("errors", errors);
+        return "redirect:http://auth.gulimall.com/reg.html";
     }
 
 }

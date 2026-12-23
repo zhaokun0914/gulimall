@@ -17,6 +17,7 @@ import com.atguigu.gulimall.member.exception.UserNameExistException;
 import com.atguigu.gulimall.member.service.MemberService;
 import com.atguigu.gulimall.member.vo.MemberRegistVo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.Date;
 
@@ -52,8 +53,9 @@ public class MemberServiceImpl extends ServiceImpl<MemberDao, MemberEntity> impl
 
         memberEntity.setUsername(vo.getUserName());
         memberEntity.setMobile(vo.getPhone());
-        // TODO 密码加密（MD5 & BCrypt）在下一节实现
-        memberEntity.setPassword(vo.getPassword());
+        // 使用 BCrypt 对密码加盐加密（不可逆），数据库中不保存明文
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+        memberEntity.setPassword(passwordEncoder.encode(vo.getPassword()));
         memberEntity.setCreateTime(new Date());
 
         memberDao.insert(memberEntity);

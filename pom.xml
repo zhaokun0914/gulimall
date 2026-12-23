@@ -75,6 +75,12 @@
                 <artifactId>redisson</artifactId>
                 <version>3.13.4</version>
             </dependency>
+            <!-- BCrypt 密码加密（MD5 + 随机盐值） -->
+            <dependency>
+                <groupId>org.springframework.security</groupId>
+                <artifactId>spring-security-crypto</artifactId>
+                <version>5.1.6.RELEASE</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

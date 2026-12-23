@@ -31,6 +31,12 @@
             <version>4.4.12</version>
         </dependency>
 
+        <!-- 短信与社交登录调用外部 HTTP API 所需的 HttpClient -->
+        <dependency>
+            <groupId>org.apache.httpcomponents</groupId>
+            <artifactId>httpclient</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>fastjson</artifactId>

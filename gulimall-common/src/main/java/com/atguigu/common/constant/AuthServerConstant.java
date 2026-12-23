@@ -15,4 +15,9 @@ public class AuthServerConstant {
      */
     public static final String SMS_CODE_COUNT_CACHE_PREFIX = "sms:code:count:";
 
+    /**
+     * Session 中保存登录用户信息的 key。
+     */
+    public static final String LOGIN_USER = "loginUser";
+
 }

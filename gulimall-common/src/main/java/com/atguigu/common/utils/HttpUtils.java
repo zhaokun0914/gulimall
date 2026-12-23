@@ -1,4 +1,4 @@
-package com.atguigu.gulimall.thirdparty.util;
+package com.atguigu.common.utils;
 
 import org.apache.commons.lang.StringUtils;
 import org.apache.http.HttpResponse;
@@ -34,7 +34,7 @@ import java.util.Map;
  * 阿里云 API 网关签名 Demo 提供的 HTTP 工具类。
  *
  * 来源：https://github.com/aliyun/api-gateway-demo-sign-java/blob/master/src/main/java/com/aliyun/api/gateway/demo/util/HttpUtils.java
- * 短信发送通过 APPCODE 鉴权调用云市场 API 时使用。
+ * 短信发送及社交登录换取 access_token 时使用。
  */
 public class HttpUtils {
 

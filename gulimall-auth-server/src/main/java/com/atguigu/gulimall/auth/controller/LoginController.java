@@ -3,6 +3,7 @@ package com.atguigu.gulimall.auth.controller;
 import com.atguigu.common.constant.AuthServerConstant;
 import com.atguigu.common.exception.BizCodeEnume;
 import com.atguigu.common.utils.R;
+import com.atguigu.gulimall.auth.config.OauthProperties;
 import com.atguigu.gulimall.auth.feign.MemberFeignService;
 import com.atguigu.gulimall.auth.feign.ThirdPartFeignService;
 import com.atguigu.gulimall.auth.vo.UserLoginVo;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -42,6 +45,19 @@ public class LoginController {
 
     @Autowired
     StringRedisTemplate stringRedisTemplate;
+
+    @Autowired
+    OauthProperties oauthProperties;
+
+    /**
+     * 登录页：将 GitHub / 微博应用的 Client ID 传入模板，避免前端硬编码。
+     */
+    @GetMapping({"/", "/login.html"})
+    public String loginPage(Model model) {
+        model.addAttribute("githubClientId", oauthProperties.getGithub().getClientId());
+        model.addAttribute("weiboClientId", oauthProperties.getWeibo().getClientId());
+        return "login";
+    }
 
     /**
      * 发送短信验证码，带 60 秒防刷与 5 分钟最多 3 次校验。

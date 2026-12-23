@@ -15,6 +15,7 @@ import com.atguigu.gulimall.member.entity.MemberLevelEntity;
 import com.atguigu.gulimall.member.exception.PhoneExistException;
 import com.atguigu.gulimall.member.exception.UserNameExistException;
 import com.atguigu.gulimall.member.service.MemberService;
+import com.atguigu.gulimall.member.vo.MemberLoginVo;
 import com.atguigu.gulimall.member.vo.MemberRegistVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -77,6 +78,22 @@ public class MemberServiceImpl extends ServiceImpl<MemberDao, MemberEntity> impl
         if (usernameCount > 0) {
             throw new UserNameExistException();
         }
+    }
+
+    @Override
+    public MemberEntity login(MemberLoginVo vo) {
+        MemberEntity entity = this.baseMapper.selectOne(
+                new QueryWrapper<MemberEntity>()
+                        .eq("username", vo.getLoginacct())
+                        .or()
+                        .eq("mobile", vo.getLoginacct()));
+        if (entity == null) {
+            return null;
+        }
+
+        // 使用 BCrypt 校验输入的密码与数据库中加盐加密后的密码是否一致
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+        return passwordEncoder.matches(vo.getPassword(), entity.getPassword()) ? entity : null;
     }
 
 }

@@ -3,6 +3,7 @@ package com.atguigu.gulimall.auth.controller;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.TypeReference;
 import com.atguigu.common.constant.AuthServerConstant;
+import com.atguigu.common.constant.SocialLoginSourceConstant;
 import com.atguigu.common.to.SocialUser;
 import com.atguigu.common.utils.HttpUtils;
 import com.atguigu.common.utils.R;
@@ -58,6 +59,7 @@ public class OAuth2Controller {
         if (response.getStatusLine().getStatusCode() == 200) {
             String json = EntityUtils.toString(response.getEntity());
             SocialUser socialUser = JSON.parseObject(json, SocialUser.class);
+            socialUser.setSourceType(SocialLoginSourceConstant.WEIBO);
             return doSocialLogin(socialUser, session);
         }
 
@@ -104,6 +106,8 @@ public class OAuth2Controller {
                     SocialUser socialUser = new SocialUser();
                     socialUser.setUid(String.valueOf(githubUser.getId()));
                     socialUser.setAccess_token(token.getAccessToken());
+                    socialUser.setNickname(githubUser.getName() != null ? githubUser.getName() : githubUser.getLogin());
+                    socialUser.setSourceType(SocialLoginSourceConstant.GITHUB);
                     if (token.getExpiresIn() != null) {
                         socialUser.setExpires_in(token.getExpiresIn());
                     }

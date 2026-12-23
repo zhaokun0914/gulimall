@@ -1,8 +1,10 @@
 package com.atguigu.gulimall.member.controller;
 
 import com.atguigu.common.exception.BizCodeEnume;
+import com.atguigu.common.to.SocialUser;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.common.utils.R;
+import com.atguigu.common.vo.MemberRespVo;
 import com.atguigu.gulimall.member.entity.MemberEntity;
 import com.atguigu.gulimall.member.exception.PhoneExistException;
 import com.atguigu.gulimall.member.exception.UserNameExistException;
@@ -10,6 +12,7 @@ import com.atguigu.gulimall.member.feign.CouponFeignService;
 import com.atguigu.gulimall.member.service.MemberService;
 import com.atguigu.gulimall.member.vo.MemberLoginVo;
 import com.atguigu.gulimall.member.vo.MemberRegistVo;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -51,6 +54,22 @@ public class MemberController {
         MemberEntity entity = memberService.login(vo);
         if (entity != null) {
             return R.ok();
+        }
+        return R.error(BizCodeEnume.LOGINACCT_PASSWORD_INVALID_EXCEPTION.getCode(),
+                BizCodeEnume.LOGINACCT_PASSWORD_INVALID_EXCEPTION.getMsg());
+    }
+
+    /**
+     * 社交登录：首次登录自动注册，已有关联账号直接更新令牌
+     */
+    @PostMapping("/oauth2/login")
+    public R oauthLogin(@RequestBody SocialUser socialUser) {
+        MemberEntity entity = memberService.login(socialUser);
+        if (entity != null) {
+            // 只返回可放入 Session 的会员信息，避免泄露密码
+            MemberRespVo vo = new MemberRespVo();
+            BeanUtils.copyProperties(entity, vo);
+            return R.ok().setData(vo);
         }
         return R.error(BizCodeEnume.LOGINACCT_PASSWORD_INVALID_EXCEPTION.getCode(),
                 BizCodeEnume.LOGINACCT_PASSWORD_INVALID_EXCEPTION.getMsg());

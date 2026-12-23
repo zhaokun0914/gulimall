@@ -1,6 +1,7 @@
 package com.atguigu.gulimall.member.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.atguigu.common.to.SocialUser;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.member.entity.MemberEntity;
 import com.atguigu.gulimall.member.exception.PhoneExistException;
@@ -40,5 +41,10 @@ public interface MemberService extends IService<MemberEntity> {
      * 会员登录，账号可以是用户名或手机号，账号密码不匹配返回 null
      */
     MemberEntity login(MemberLoginVo vo);
+
+    /**
+     * 社交登录：已关联的社交用户更新令牌，首次登录则自动注册会员
+     */
+    MemberEntity login(SocialUser socialUser);
 }
 

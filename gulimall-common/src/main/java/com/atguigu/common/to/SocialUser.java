@@ -20,4 +20,14 @@ public class SocialUser {
     @JSONField(name = "is_real_name")
     private String isRealName;
 
+    /**
+     * 社交平台昵称（GitHub 等无需再调开放接口获取用户信息时可直接携带）
+     */
+    private String nickname;
+
+    /**
+     * 社交登录渠道，见 {@link com.atguigu.common.constant.SocialLoginSourceConstant}
+     */
+    private Integer sourceType;
+
 }

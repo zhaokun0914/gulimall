@@ -92,5 +92,17 @@ public class MemberEntity implements Serializable {
 	 * 注册时间
 	 */
 	private Date createTime;
+	/**
+	 * 社交用户id
+	 */
+	private String socialUid;
+	/**
+	 * 访问token
+	 */
+	private String accessToken;
+	/**
+	 * 过期时间戳
+	 */
+	private Long expiresIn;
 
 }

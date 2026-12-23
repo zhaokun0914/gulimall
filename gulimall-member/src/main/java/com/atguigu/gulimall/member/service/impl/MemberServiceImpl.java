@@ -62,6 +62,8 @@ public class MemberServiceImpl extends ServiceImpl<MemberDao, MemberEntity> impl
         checkUserNameUnique(vo.getUserName());
 
         memberEntity.setUsername(vo.getUserName());
+        // 默认以用户名作为昵称，保证普通注册用户登录后页面能显示昵称
+        memberEntity.setNickname(vo.getUserName());
         memberEntity.setMobile(vo.getPhone());
         // 使用 BCrypt 对密码加盐加密（不可逆），数据库中不保存明文
         BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();

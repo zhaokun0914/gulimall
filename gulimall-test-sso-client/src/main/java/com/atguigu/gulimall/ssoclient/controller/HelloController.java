@@ -1,12 +1,14 @@
 package com.atguigu.gulimall.ssoclient.controller;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.client.RestTemplate;
 
 import javax.servlet.http.HttpSession;
 import java.util.ArrayList;
@@ -18,6 +20,10 @@ public class HelloController {
     // 中央认证服务器登录页地址
     @Value("${sso.server.url}")
     private String ssoServerUrl;
+
+    // 认证服务器查询用户信息的地址
+    @Value("${sso.userinfo.url:http://ssoserver.com:8080/userInfo}")
+    private String ssoUserInfoUrl;
 
     /**
      * 无需登录即可访问
@@ -35,8 +41,11 @@ public class HelloController {
     public String employees(Model model, HttpSession session,
                             @RequestParam(value = "token", required = false) String token) {
         if (!StringUtils.isEmpty(token)) {
-            // TODO 根据 token 去 ssoserver 查询真正对应的用户信息
-            session.setAttribute("loginUser", "张三");
+            // 根据 token 去认证服务器换取真正的用户信息，保存到自己的会话
+            RestTemplate restTemplate = new RestTemplate();
+            ResponseEntity<String> entity = restTemplate.getForEntity(
+                    ssoUserInfoUrl + "?token=" + token, String.class);
+            session.setAttribute("loginUser", entity.getBody());
         }
         Object loginUser = session.getAttribute("loginUser");
         if (loginUser == null) {

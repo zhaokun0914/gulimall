@@ -1,0 +1,14 @@
+# 已经由nacos配置中心管理
+spring:
+  application:
+    name: gulimall-cart
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  thymeleaf:
+    # 关闭 thymeleaf 缓存，方便页面开发调试
+    cache: false
+
+server:
+  port: 30001

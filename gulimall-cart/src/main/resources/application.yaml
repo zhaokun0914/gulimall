@@ -6,9 +6,16 @@ spring:
     nacos:
       discovery:
         server-addr: 127.0.0.1:8848
+  # 关闭 thymeleaf 缓存，方便页面开发调试
   thymeleaf:
-    # 关闭 thymeleaf 缓存，方便页面开发调试
     cache: false
-
+  redis:
+    host: 127.0.0.1
+    port: 6379
+  session:
+    store-type: redis
 server:
   port: 30001
+  servlet:
+    session:
+      timeout: 30m

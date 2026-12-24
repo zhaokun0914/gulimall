@@ -14,7 +14,7 @@ public class GulimallWebConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addViewController("/cart.html").setViewName("index");
+        // /cart.html、/addToCart 由 CartController 处理
         registry.addViewController("/success.html").setViewName("success");
     }
 

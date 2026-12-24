@@ -1,6 +1,9 @@
 spring:
   application:
     name: gulimall-member
+  # 与认证/购物车服务统一使用 Redis Session 与 JSON 序列化器
+  session:
+    store-type: redis
   datasource:
     username: root
     password: root

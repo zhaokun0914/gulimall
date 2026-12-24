@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.BoundHashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Collections;
 import java.util.List;
@@ -51,6 +52,15 @@ public class CartServiceImpl implements CartService {
     public CartItemVo addToCart(Long skuId, Integer num) {
         // 拿到当前用户要操作的购物车 Hash
         BoundHashOperations<String, Object, Object> cartOps = getCartOps();
+
+        // 购物车已有该商品时，无需远程查询，直接累加数量并写回 Redis
+        String productRedisValue = (String) cartOps.get(skuId.toString());
+        if (!StringUtils.isEmpty(productRedisValue)) {
+            CartItemVo existItem = JSON.parseObject(productRedisValue, CartItemVo.class);
+            existItem.setCount(existItem.getCount() + num);
+            cartOps.put(skuId.toString(), JSON.toJSONString(existItem));
+            return existItem;
+        }
 
         // 核心数据：sku 基本信息，失败不降级
         CompletableFuture<SkuInfoVo> skuInfoFuture = CompletableFuture.supplyAsync(() -> {

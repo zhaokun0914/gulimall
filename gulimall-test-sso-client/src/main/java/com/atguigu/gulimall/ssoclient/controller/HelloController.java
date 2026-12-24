@@ -3,7 +3,9 @@ package com.atguigu.gulimall.ssoclient.controller;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import javax.servlet.http.HttpSession;
@@ -30,7 +32,12 @@ public class HelloController {
      * 需要登录才能访问
      */
     @GetMapping("/employees")
-    public String employees(Model model, HttpSession session) {
+    public String employees(Model model, HttpSession session,
+                            @RequestParam(value = "token", required = false) String token) {
+        if (!StringUtils.isEmpty(token)) {
+            // TODO 根据 token 去 ssoserver 查询真正对应的用户信息
+            session.setAttribute("loginUser", "张三");
+        }
         Object loginUser = session.getAttribute("loginUser");
         if (loginUser == null) {
             // 没登录，重定向到中央认证服务器，并携带登录成功后的回跳地址

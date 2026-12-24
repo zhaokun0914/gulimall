@@ -1,0 +1,6 @@
+# 本机 hosts 需配置：127.0.0.1 ssoserver.com / client1.com / client2.com
+server:
+  port: 8081
+sso:
+  server:
+    url: http://ssoserver.com:8080/login.html

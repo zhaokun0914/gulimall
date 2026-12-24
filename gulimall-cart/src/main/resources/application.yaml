@@ -19,3 +19,10 @@ server:
   servlet:
     session:
       timeout: 30m
+
+# 异步编排线程池
+gulimall:
+  thread:
+    core-size: 20
+    max-size: 200
+    keep-alive-time: 10

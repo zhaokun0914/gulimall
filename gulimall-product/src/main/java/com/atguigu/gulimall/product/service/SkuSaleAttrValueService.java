@@ -24,5 +24,10 @@ public interface SkuSaleAttrValueService extends IService<SkuSaleAttrValueEntity
      * 按 spuId 获取所有销售属性组合
      */
     List<SkuItemSaleAttrVo> getSaleAttrsBySpuId(Long spuId);
+
+    /**
+     * 按 skuId 获取销售属性组合字符串列表（attrName:attrValue）
+     */
+    List<String> getSkuSaleAttrValuesAsStringList(Long skuId);
 }
 

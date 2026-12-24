@@ -84,7 +84,14 @@ public class R extends HashMap<String, Object> {
 	 * 远程调用的返回值经过 Feign 解码后丢失了泛型信息，需借助 fastjson 的 TypeReference 还原。
 	 */
 	public <T> T getData(TypeReference<T> typeReference) {
-		Object data = get("data");
+		return getData("data", typeReference);
+	}
+
+	/**
+	 * 从响应中按指定 key 取出数据并按指定泛型类型解析，兼容远程接口返回的非 data 字段
+	 */
+	public <T> T getData(String key, TypeReference<T> typeReference) {
+		Object data = get(key);
 		String jsonString = JSON.toJSONString(data);
 		return JSON.parseObject(jsonString, typeReference);
 	}

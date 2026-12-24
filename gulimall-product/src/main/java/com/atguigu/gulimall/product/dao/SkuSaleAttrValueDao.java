@@ -22,4 +22,9 @@ public interface SkuSaleAttrValueDao extends BaseMapper<SkuSaleAttrValueEntity> 
      * 查询 spu 下所有 sku 涉及到的销售属性及其可选值
      */
     List<SkuItemSaleAttrVo> getSaleAttrsBySpuId(@Param("spuId") Long spuId);
+
+    /**
+     * 查询某个 sku 的销售属性组合（attrName:attrValue）
+     */
+    List<String> getSkuSaleAttrValuesAsStringList(@Param("skuId") Long skuId);
 }

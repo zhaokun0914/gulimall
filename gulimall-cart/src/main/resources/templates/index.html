@@ -9,6 +9,67 @@
 		<script src="/static/cart/js/jquery-3.1.1.min.js" charset="utf-8"></script>
 		<link rel="stylesheet" href="/static/cart/css/One_mainFoot.css">
 		<link rel="stylesheet" href="/static/cart/css/font-awesome-4.7.0/css/font-awesome.css" />
+		<style>
+			/* 动态购物项排版：表头与商品行列宽一致，行高自适应，避免文字溢出 */
+			.One_ShopTop ul,
+			.One_ShopCon ul li>div:nth-child(2) ol {
+				display: flex;
+				align-items: center;
+				flex-wrap: nowrap;
+				width: 100%;
+				height: auto !important;
+				min-height: 90px;
+			}
+			.One_ShopTop ul { min-height: 42px; }
+			.One_ShopTop ul li,
+			.One_ShopCon ul li>div:nth-child(2) ol>li {
+				float: none;
+				box-sizing: border-box;
+				margin-left: 0 !important;
+			}
+			.One_ShopTop ul li { text-align: left; }
+			.One_ShopTop ul li:nth-child(n+3) { text-align: center; }
+			.One_ShopCon ul li>div:nth-child(2) ol>li { text-align: center; }
+			/* 列宽：勾选 60 + 商品 530 + 单价 100 + 数量 100 + 小计 100 + 操作 110 = 1000 */
+			.One_ShopTop ul li:nth-child(1),
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(1) { width: 60px; padding: 0 10px; text-align: left; }
+			.One_ShopTop ul li:nth-child(2),
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(2) { width: 530px; padding: 0; text-align: left; }
+			.One_ShopTop ul li:nth-child(3),
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(3) { width: 100px; }
+			.One_ShopTop ul li:nth-child(4),
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(4) { width: 100px; padding-left: 0; }
+			.One_ShopTop ul li:nth-child(5),
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(5) { width: 100px; }
+			.One_ShopTop ul li:nth-child(6),
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(6) { width: 110px; }
+			.One_ShopTop ul li:nth-child(2) { padding-left: 120px; }
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(3) p,
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(4) p { margin: 0 auto; }
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(6) p { padding-left: 0; text-align: center; }
+			/* 去掉静态模板中每行顶部的空白占位条 */
+			.One_ShopCon>ul>li div:first-child { height: 0; line-height: 0; border-bottom: none; }
+			.One_ShopCon>ul>li { overflow: hidden; }
+			.One_ShopCon ul li>div:nth-child(2) { padding: 10px 0; }
+			/* 商品标题与销售属性分行展示 */
+			.One_ShopCon ul li>div:nth-child(2) ol>li:nth-child(2) { display: flex; align-items: center; }
+			.One_ShopCon ul li>div:nth-child(2) ol li:nth-child(2) dt,
+			.One_ShopCon ul li>div:nth-child(2) ol li:nth-child(2) dd { float: none; }
+			.cart-item-info { width: 405px; }
+			.cart-item-title { color: #333; font-size: 13px; line-height: 20px; padding: 0 !important; }
+			.cart-item-attrs { color: #999; font-size: 12px; line-height: 20px; padding: 4px 0 0 !important; }
+			.cart-item-attrs span { margin-right: 10px; }
+			/* 底部结算栏一行排布，总价与优惠靠近去结算按钮 */
+			.One_ShopFootBuy { display: flex; align-items: center; height: 56px; line-height: normal; }
+			.One_ShopFootBuy>div { float: none; margin-left: 0; }
+			.One_ShopFootBuy>div:first-child { flex: 1; }
+			.One_ShopFootBuy>div:first-child ul li { float: left; padding-left: 10px; }
+			.One_ShopFootBuy>div:nth-child(2) { width: 40px; text-align: center; }
+			.One_ShopFootBuy>div:nth-child(3) { width: 180px; text-align: right; margin-left: auto; }
+			.One_ShopFootBuy>div:nth-child(3) ol li { width: auto; height: auto; line-height: 22px; margin-left: 0; }
+			.One_ShopFootBuy>div:last-child { margin-left: 16px; }
+			.One_ShopFootBuy>div:last-child button { height: 56px; }
+		</style>
 	</head>
 	<body>
 		<header>
@@ -97,9 +158,9 @@
 									<li><input type="checkbox" th:attr="skuId=${item.skuId}" class="itemCheck" th:checked="${item.check}" /></li>
 									<li>
 										<dt><img th:src="${item.image}" src="/static/cart/img/shop1.jpg" alt=""></dt>
-										<dd style="width: 150px;">
-											<p>
-												<span th:text="${item.title}">TCL 55A950C 55英寸32核</span><br/>
+										<dd class="cart-item-info">
+											<p class="cart-item-title" th:text="${item.title}">TCL 55A950C 55英寸32核</p>
+											<p class="cart-item-attrs">
 												<span th:each="attr : ${item.skuAttrValues}" th:text="${attr}"></span>
 											</p>
 										</dd>

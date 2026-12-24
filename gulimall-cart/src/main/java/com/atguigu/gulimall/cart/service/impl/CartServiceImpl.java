@@ -11,6 +11,7 @@ import com.atguigu.gulimall.cart.interceptor.CartInterceptor;
 import com.atguigu.gulimall.cart.service.CartService;
 import com.atguigu.gulimall.cart.to.UserInfoTo;
 import com.atguigu.gulimall.cart.vo.CartItemVo;
+import com.atguigu.gulimall.cart.vo.CartVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.BoundHashOperations;
@@ -26,6 +27,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 /**
  * 购物车业务实现：数据以 Hash 结构保存在 Redis，登录用户与临时用户分别使用独立 key。
@@ -109,6 +111,59 @@ public class CartServiceImpl implements CartService {
 
         cartOps.put(skuId.toString(), JSON.toJSONString(cartItemVo));
         return cartItemVo;
+    }
+
+    @Override
+    public CartItemVo getCartItem(Long skuId) {
+        BoundHashOperations<String, Object, Object> cartOps = getCartOps();
+        String productRedisValue = (String) cartOps.get(skuId.toString());
+        if (StringUtils.isEmpty(productRedisValue)) {
+            return null;
+        }
+        return JSON.parseObject(productRedisValue, CartItemVo.class);
+    }
+
+    @Override
+    public CartVo getCart() {
+        CartVo cartVo = new CartVo();
+        UserInfoTo userInfoTo = CartInterceptor.threadLocal.get();
+        if (userInfoTo.getUserId() != null) {
+            // 登录：先合并临时购物车到在线购物车，再清空临时购物车
+            String cartKey = CartConstant.CART_PREFIX + userInfoTo.getUserId();
+            String tempCartKey = CartConstant.CART_PREFIX + userInfoTo.getUserKey();
+            List<CartItemVo> tempCartItems = getCartItemList(tempCartKey);
+            if (tempCartItems != null && !tempCartItems.isEmpty()) {
+                for (CartItemVo item : tempCartItems) {
+                    addToCart(item.getSkuId(), item.getCount());
+                }
+                clearCart(tempCartKey);
+            }
+            cartVo.setItems(getCartItemList(cartKey));
+        } else {
+            // 未登录：直接读取临时购物车
+            String cartKey = CartConstant.CART_PREFIX + userInfoTo.getUserKey();
+            cartVo.setItems(getCartItemList(cartKey));
+        }
+        return cartVo;
+    }
+
+    @Override
+    public void clearCart(String cartKey) {
+        redisTemplate.delete(cartKey);
+    }
+
+    /**
+     * 读取指定购物车 key 下的全部购物项，没有数据时返回 null
+     */
+    private List<CartItemVo> getCartItemList(String cartKey) {
+        BoundHashOperations<String, Object, Object> cartOps = redisTemplate.boundHashOps(cartKey);
+        List<Object> values = cartOps.values();
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        return values.stream()
+                .map(obj -> JSON.parseObject((String) obj, CartItemVo.class))
+                .collect(Collectors.toList());
     }
 
     /**

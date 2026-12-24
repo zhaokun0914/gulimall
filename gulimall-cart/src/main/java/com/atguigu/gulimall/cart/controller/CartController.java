@@ -2,11 +2,13 @@ package com.atguigu.gulimall.cart.controller;
 
 import com.atguigu.gulimall.cart.service.CartService;
 import com.atguigu.gulimall.cart.vo.CartItemVo;
+import com.atguigu.gulimall.cart.vo.CartVo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * 购物车页面跳转与添加购物车控制器。
@@ -21,18 +23,30 @@ public class CartController {
      * 购物车列表页
      */
     @GetMapping("/cart.html")
-    public String cartListPage() {
+    public String cartListPage(Model model) {
+        CartVo cartVo = cartService.getCart();
+        model.addAttribute("cart", cartVo);
         return "index";
     }
 
     /**
-     * 商品详情页点击「加入购物车」后的成功页
+     * 添加商品到购物车后重定向到只读成功页，避免刷新浏览器重复加购
      */
     @GetMapping("/addToCart")
     public String addToCart(@RequestParam("skuId") Long skuId,
                             @RequestParam("num") Integer num,
-                            Model model) {
-        CartItemVo cartItem = cartService.addToCart(skuId, num);
+                            RedirectAttributes ra) {
+        cartService.addToCart(skuId, num);
+        ra.addAttribute("skuId", skuId);
+        return "redirect:http://cart.gulimall.com/addToCartSuccess.html";
+    }
+
+    /**
+     * 购物车添加成功页：仅查询购物车数据展示，刷新不会重复添加
+     */
+    @GetMapping("/addToCartSuccess.html")
+    public String addToCartSuccessPage(@RequestParam("skuId") Long skuId, Model model) {
+        CartItemVo cartItem = cartService.getCartItem(skuId);
         model.addAttribute("item", cartItem);
         return "success";
     }

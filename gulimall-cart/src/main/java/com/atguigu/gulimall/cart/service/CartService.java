@@ -38,4 +38,9 @@ public interface CartService {
      */
     void changeItemCount(Long skuId, Integer num);
 
+    /**
+     * 删除购物项
+     */
+    void deleteItem(Long skuId);
+
 }

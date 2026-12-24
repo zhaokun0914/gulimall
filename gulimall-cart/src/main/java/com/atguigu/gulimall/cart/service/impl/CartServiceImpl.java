@@ -172,6 +172,11 @@ public class CartServiceImpl implements CartService {
         getCartOps().put(skuId.toString(), JSON.toJSONString(cartItem));
     }
 
+    @Override
+    public void deleteItem(Long skuId) {
+        getCartOps().delete(skuId.toString());
+    }
+
     /**
      * 读取指定购物车 key 下的全部购物项，没有数据时返回 null
      */

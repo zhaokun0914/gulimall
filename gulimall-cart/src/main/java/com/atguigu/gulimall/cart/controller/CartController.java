@@ -71,4 +71,13 @@ public class CartController {
         return "redirect:http://cart.gulimall.com/cart.html";
     }
 
+    /**
+     * 删除购物项，完成后重定向回购物车列表
+     */
+    @GetMapping("/deleteItem")
+    public String deleteItem(@RequestParam("skuId") Long skuId) {
+        cartService.deleteItem(skuId);
+        return "redirect:http://cart.gulimall.com/cart.html";
+    }
+
 }

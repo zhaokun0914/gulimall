@@ -833,13 +833,13 @@
 			location.href = "http://cart.gulimall.com/countItem?skuId=" + skuId + "&num=" + num;
 		})
 
-		let deleteSkuId=0;
-		$(".deleteBtn").click(function () {
-			deleteSkuId = $(this).attr("skuId");
+		let deleteId = 0;
+		$(".deleteItemBtn").click(function () {
+			deleteId = $(this).attr("skuId");
 		})
 
 		function deleteItem() {
-			location.href="http://cart.gulimall.com/deleteItem?skuId=" + deleteSkuId;
+			location.href="http://cart.gulimall.com/deleteItem?skuId=" + deleteId;
 		}
 	</script>
 </html>

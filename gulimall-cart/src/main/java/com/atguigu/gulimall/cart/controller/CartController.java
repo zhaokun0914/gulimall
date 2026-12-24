@@ -61,4 +61,14 @@ public class CartController {
         return "redirect:http://cart.gulimall.com/cart.html";
     }
 
+    /**
+     * 修改购物项数量，完成后重定向回购物车列表重新计算总价
+     */
+    @GetMapping("/countItem")
+    public String countItem(@RequestParam("skuId") Long skuId,
+                            @RequestParam("num") Integer num) {
+        cartService.changeItemCount(skuId, num);
+        return "redirect:http://cart.gulimall.com/cart.html";
+    }
+
 }

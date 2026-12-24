@@ -33,4 +33,9 @@ public interface CartService {
      */
     void checkItem(Long skuId, Integer check);
 
+    /**
+     * 修改购物项数量
+     */
+    void changeItemCount(Long skuId, Integer num);
+
 }

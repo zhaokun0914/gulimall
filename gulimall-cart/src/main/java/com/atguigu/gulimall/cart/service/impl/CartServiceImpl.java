@@ -162,6 +162,16 @@ public class CartServiceImpl implements CartService {
         getCartOps().put(skuId.toString(), JSON.toJSONString(cartItem));
     }
 
+    @Override
+    public void changeItemCount(Long skuId, Integer num) {
+        CartItemVo cartItem = getCartItem(skuId);
+        if (cartItem == null) {
+            return;
+        }
+        cartItem.setCount(num);
+        getCartOps().put(skuId.toString(), JSON.toJSONString(cartItem));
+    }
+
     /**
      * 读取指定购物车 key 下的全部购物项，没有数据时返回 null
      */

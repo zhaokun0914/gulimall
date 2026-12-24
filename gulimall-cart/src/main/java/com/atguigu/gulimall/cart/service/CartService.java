@@ -28,4 +28,9 @@ public interface CartService {
      */
     void clearCart(String cartKey);
 
+    /**
+     * 修改购物项的选中状态
+     */
+    void checkItem(Long skuId, Integer check);
+
 }

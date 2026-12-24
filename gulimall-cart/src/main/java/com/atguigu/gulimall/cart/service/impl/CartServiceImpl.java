@@ -152,6 +152,16 @@ public class CartServiceImpl implements CartService {
         redisTemplate.delete(cartKey);
     }
 
+    @Override
+    public void checkItem(Long skuId, Integer check) {
+        CartItemVo cartItem = getCartItem(skuId);
+        if (cartItem == null) {
+            return;
+        }
+        cartItem.setCheck(check == 1);
+        getCartOps().put(skuId.toString(), JSON.toJSONString(cartItem));
+    }
+
     /**
      * 读取指定购物车 key 下的全部购物项，没有数据时返回 null
      */

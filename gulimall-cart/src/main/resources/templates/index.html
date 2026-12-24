@@ -228,19 +228,12 @@
 			window.location.href = "http://auth.gulimall.com/login.html?originUrl=" + s;
 		}
 
-		function checkSku(chkbox) {
-			var skuId = $(chkbox).attr("value");
-			var checked = $(chkbox).prop("checked");
-			var isCheckedFlag = "0";
-			if (checked) {
-				isCheckedFlag = "1";
-			}
-			var param = "isChecked=" + isCheckedFlag + "&" + "skuId=" + skuId;
-			$.post("checkCart", param, function(data) {
-				sumSumPrice();
-			});
-
-		}
+		// 勾选/取消勾选购物项：修改 Redis 中的选中状态后重定向回购物车列表
+		$(".itemCheck").click(function () {
+			var skuId = $(this).attr("skuId");
+			var checked = $(this).prop("checked");
+			location.href = "http://cart.gulimall.com/checkItem?skuId=" + skuId + "&check=" + (checked ? 1 : 0);
+		});
 
 		//封装总价钱函数
 		function sumSumPrice() {

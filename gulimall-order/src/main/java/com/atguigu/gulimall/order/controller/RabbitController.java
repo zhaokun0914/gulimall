@@ -36,7 +36,7 @@ public class RabbitController {
             } else {
                 OrderEntity orderEntity = new OrderEntity();
                 orderEntity.setOrderSn(UUID.randomUUID().toString());
-                rabbitTemplate.convertAndSend("hello-java-exchange", "hello222.java", orderEntity);
+                rabbitTemplate.convertAndSend("hello-java-exchange", "hello.java", orderEntity);
             }
         }
         return "ok";

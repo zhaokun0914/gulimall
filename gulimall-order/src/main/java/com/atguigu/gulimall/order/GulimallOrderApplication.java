@@ -1,5 +1,6 @@
 package com.atguigu.gulimall.order;
 
+import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -8,6 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *
  * 启动 gulimall-order 微服务，使用 Nacos 作为注册与配置中心。
  */
+@EnableRabbit // 开启 RabbitMQ 注解支持，使 @RabbitListener 生效
 @SpringBootApplication // 标记为 Spring Boot 应用，开启自动配置与组件扫描
 public class GulimallOrderApplication {
 

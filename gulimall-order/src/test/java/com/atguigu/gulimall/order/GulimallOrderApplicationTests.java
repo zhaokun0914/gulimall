@@ -1,5 +1,6 @@
 package com.atguigu.gulimall.order;
 
+import com.atguigu.gulimall.order.entity.OrderReturnReasonEntity;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -11,6 +12,8 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
+
+import java.util.Date;
 
 @Slf4j
 @RunWith(SpringRunner.class)
@@ -62,13 +65,17 @@ public class GulimallOrderApplicationTests {
     }
 
     /**
-     * 整合 RabbitMQ：使用 RabbitTemplate 向指定交换机与路由键发送消息
+     * 使用 RabbitTemplate 发送对象消息
+     * 发送对象时默认使用序列化机制，要求对象实现 Serializable 接口
      */
     @Test
     public void sendMessage() {
-        String message = "Hello World!";
-        rabbitTemplate.convertAndSend("hello-java-exchange", "hello.java", message);
-        log.info("发送消息完成，内容为：{}", message);
+        OrderReturnReasonEntity reasonEntity = new OrderReturnReasonEntity();
+        reasonEntity.setId(1L);
+        reasonEntity.setCreateTime(new Date());
+        reasonEntity.setName("哈哈");
+        rabbitTemplate.convertAndSend("hello-java-exchange", "hello.java", reasonEntity);
+        log.info("发送消息完成，内容为：{}", reasonEntity);
     }
 
 }

@@ -16,6 +16,13 @@ spring:
     virtual-host: /
     username: admin
     password: admin
+    # 开启发送端消息抵达 Broker 的确认机制
+    publisher-confirm-type: correlated
+    # 开启消息未能投递到队列时退回消息的监听机制
+    publisher-returns: true
+    template:
+      # 消息无法路由到队列时，将消息退回给发送端
+      mandatory: true
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml

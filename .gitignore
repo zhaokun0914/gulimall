@@ -53,3 +53,4 @@ __pycache__/
 /docker/
 /renren-fast-vue/node_modules/
 /.codebuddy/
+/CLAUDE.md

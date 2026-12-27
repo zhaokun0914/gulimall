@@ -8,12 +8,14 @@ import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import java.util.Date;
+import java.util.UUID;
 
 @Slf4j
 @RunWith(SpringRunner.class)
@@ -74,7 +76,8 @@ public class GulimallOrderApplicationTests {
         reasonEntity.setId(1L);
         reasonEntity.setCreateTime(new Date());
         reasonEntity.setName("哈哈");
-        rabbitTemplate.convertAndSend("hello-java-exchange", "hello.java", reasonEntity);
+        rabbitTemplate.convertAndSend("hello-java-exchange", "hello.java", reasonEntity,
+                new CorrelationData(UUID.randomUUID().toString()));
         log.info("发送消息完成，内容为：{}", reasonEntity);
     }
 

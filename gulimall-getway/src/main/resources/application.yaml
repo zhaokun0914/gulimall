@@ -77,6 +77,12 @@ spring:
           uri: lb://gulimall-cart
           predicates:
             - Host=cart.gulimall.com
+
+        # 订单服务路由：order.gulimall.com 转发到订单服务
+        - id: gulimall_order_route
+          uri: lb://gulimall-order
+          predicates:
+            - Host=order.gulimall.com
 server:
   port: 88
   # 让网关识别 nginx 转发的 X-Forwarded-* 头，拿到真实客户端 IP / 协议

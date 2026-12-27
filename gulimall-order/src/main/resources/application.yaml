@@ -10,6 +10,9 @@ spring:
     nacos:
       discovery:
         server-addr: 127.0.0.1:8848
+  # 关闭 thymeleaf 缓存，方便页面开发调试
+  thymeleaf:
+    cache: false
   rabbitmq:
     host: 127.0.0.1
     port: 5672

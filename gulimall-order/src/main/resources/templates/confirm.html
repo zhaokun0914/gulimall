@@ -130,6 +130,42 @@
 				margin-left: auto;
 				margin-right: 0;
 			}
+			/* 金额明细：标签列与金额列固定宽度，使各行标签和金额上下对齐 */
+			.section .xia .qian .qian_y {
+				display: flex;
+				justify-content: flex-end;
+				align-items: baseline;
+			}
+			.section .xia .qian .qian_y > span:first-child {
+				width: 140px;
+				text-align: right;
+			}
+			.section .xia .qian .qian_y .rmb {
+				width: 100px;
+				margin-left: 20px;
+				text-align: right;
+			}
+			/* 金额明细中的动态值使用 b 标签，统一字号避免通配符字号造成大小不一致 */
+			.section .xia .qian .qian_y .rmb b {
+				font-size: 12px;
+				font-weight: normal;
+			}
+			/* 应付总额与其它金额字号保持一致，避免数字被通配符字号缩小 */
+			.section .xia .yfze .yfze_a .hq b {
+				font-size: 20px;
+				font-weight: normal;
+			}
+			/* 寄送至与收货人信息统一为说明文字字号，并增加两段信息之间的间距 */
+			.section .xia .yfze .yfze_b b {
+				font-size: 12px;
+				font-weight: normal;
+				color: #666666;
+			}
+			.section .xia .yfze .yfze_b .receiver-label {
+				margin-left: 20px;
+				font-size: 12px;
+				color: #999999;
+			}
 		</style>
 
 		<title></title>
@@ -830,8 +866,7 @@
 		<div class="xia">
 			<div class="qian">
 				<p class="qian_y">
-					<span th:text="${confirmOrder.count}">1</span>
-					<span>件商品，总商品金额：</span>
+					<span><span th:text="${confirmOrder.count}">1</span>件商品，总商品金额：</span>
 					<span class="rmb">￥[[${#numbers.formatDecimal(confirmOrder.total, 1, 2)}]]</span>
 				</p>
 				<p class="qian_y">
@@ -840,7 +875,7 @@
 				</p>
 				<p class="qian_y">
 					<span>运费： </span>
-					<span class="rmb"> &nbsp ￥0.00</span>
+					<span class="rmb"> &nbsp ￥<b id="fareEle"></b></span>
 				</p>
 				<p class="qian_y">
 					<span>服务费： </span>
@@ -854,8 +889,8 @@
 			</div>
 
 			<div class="yfze">
-				<p class="yfze_a"><span class="z">应付总额：</span><span class="hq">￥[[${#numbers.formatDecimal(confirmOrder.payPrice, 1, 2)}]]</span></p>
-				<p class="yfze_b">寄送至：<b id="detailAddr"></b> 收货人：<b id="receiver"></b></p>
+				<p class="yfze_a"><span class="z">应付总额：</span><span class="hq">￥<b id="payPriceEle">[[${#numbers.formatDecimal(confirmOrder.payPrice, 1, 2)}]]</b></span></p>
+				<p class="yfze_b">寄送至：<b id="detailAddr"></b><span class="receiver-label">收货人：</span><b id="receiver"></b></p>
 			</div>
 			<button class="tijiao">提交订单</button>
 		</div>
@@ -1063,7 +1098,7 @@
 				<img src="/static/order/confirm/img/56a89b8fNfbaade9a.jpg" />
 			</p>
 		</div>
-		<script>
+		<script th:inline="javascript">
 			$(document).ready(function () {
                 $('.header-right li:nth-of-type(6)').hover(function(){
                     $('.header-r-11').css('display','block')
@@ -1098,14 +1133,20 @@
                     $selectedAddr.attr('addrStatus', '1');
                 }
                 highlightAddress();
-                updateSelectedAddress();
+                // 页面加载完成后，根据当前选中地址查询运费
+                if ($selectedAddr.length > 0) {
+                    getFare($selectedAddr.attr('addrId'));
+                }
 
-                // 点击地址切换选中状态，并刷新页面底部的收货信息
+                // 点击地址切换选中状态，并发送 ajax 获取运费信息
                 $('.addr-item p').click(function(){
                     $('.addr-item p').attr('addrStatus', '0');
                     $(this).attr('addrStatus', '1');
                     highlightAddress();
-                    updateSelectedAddress();
+                    // 获取到当前的地址 id
+                    var addrId = $(this).attr('addrId');
+                    // 发送 ajax 获取运费信息
+                    getFare(addrId);
                 })
             })
 
@@ -1115,22 +1156,20 @@
                 $('.addr-item p[addrStatus="1"]').css({'border': '2px solid red'});
             }
 
-            // 将选中地址的省市区与详细地址拼接显示在“寄送至 / 收货人”处
-            function updateSelectedAddress() {
-                var $addr = $('.addr-item p[addrStatus="1"]');
-                if ($addr.length === 0) {
-                    return;
-                }
-                var address = [
-                    $addr.data('province'),
-                    $addr.data('city'),
-                    $addr.data('region'),
-                    $addr.data('detail')
-                ].filter(function (part) {
-                    return part !== undefined && part !== null && part !== '';
-                }).join(' ');
-                $('#detailAddr').text(address);
-                $('#receiver').text($addr.text());
+            // 发送 Ajax 请求获取运费信息，刷新运费、应付总额与收货人信息
+            function getFare(addrId) {
+                $.get("http://gulimall.com/api/ware/wareinfo/fare?addrId=" + addrId, function (resp) {
+                    // 运费
+                    var fare = resp.data.fare;
+                    $("#fareEle").text(Number(fare).toFixed(2));
+                    var total = [[${confirmOrder.total}]];
+                    // 应付总额 = 总商品金额 + 运费
+                    var payPrice = total * 1 + fare * 1;
+                    $("#payPriceEle").text(payPrice.toFixed(2));
+                    // 设置收货人信息
+                    $("#detailAddr").text(resp.data.address.province + " " + resp.data.address.detailAddress);
+                    $("#receiver").text(resp.data.address.name);
+                })
             }
 
 

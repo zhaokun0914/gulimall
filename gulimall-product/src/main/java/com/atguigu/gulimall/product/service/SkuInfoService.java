@@ -29,6 +29,11 @@ public interface SkuInfoService extends IService<SkuInfoEntity> {
     List<SkuInfoEntity> getSkusBySpuId(Long spuId);
 
     /**
+     * 根据 skuId 集合批量查询 SKU 信息，用于购物车等场景一次性刷新最新价格
+     */
+    List<SkuInfoEntity> getSkuInfoListByIds(List<Long> skuIds);
+
+    /**
      * 查询 sku 详情页所需的全部数据（异步编排 + 异常降级）
      */
     SkuItemVo item(Long skuId);

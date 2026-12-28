@@ -134,6 +134,14 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoDao, SkuInfoEntity> i
                 new QueryWrapper<SkuInfoEntity>().eq("spu_id", spuId));
     }
 
+    @Override
+    public List<SkuInfoEntity> getSkuInfoListByIds(List<Long> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return this.list(new QueryWrapper<SkuInfoEntity>().in("sku_id", skuIds));
+    }
+
     /**
      * 查询 sku 详情页所需的全部数据（CompletableFuture 异步编排 + 异常降级）。
      * 核心数据（sku 基本信息）失败快速失败；非核心数据失败降级为空值，不影响详情页展示。

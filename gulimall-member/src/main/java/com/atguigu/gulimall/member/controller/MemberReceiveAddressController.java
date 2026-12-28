@@ -1,6 +1,7 @@
 package com.atguigu.gulimall.member.controller;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 
@@ -40,6 +41,16 @@ public class MemberReceiveAddressController {
         PageUtils page = memberReceiveAddressService.queryPage(params);
 
         return R.ok().put("page", page);
+    }
+
+
+    /**
+     * 查询指定会员的全部收货地址，供订单服务确认订单页远程调用
+     */
+    @RequestMapping("/{memberId}/addresses")
+    public R getAddresses(@PathVariable("memberId") Long memberId){
+        List<MemberReceiveAddressEntity> addressList = memberReceiveAddressService.getAddressListByMemberId(memberId);
+        return R.ok().put("addresses", addressList);
     }
 
 

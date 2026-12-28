@@ -21,12 +21,14 @@ import org.springframework.util.StringUtils;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -175,6 +177,50 @@ public class CartServiceImpl implements CartService {
     @Override
     public void deleteItem(Long skuId) {
         getCartOps().delete(skuId.toString());
+    }
+
+    @Override
+    public List<CartItemVo> getUserCartItems() {
+        // 只有登录用户才有在线购物车，临时用户直接返回空列表
+        UserInfoTo userInfoTo = CartInterceptor.threadLocal.get();
+        if (userInfoTo == null || userInfoTo.getUserId() == null) {
+            return Collections.emptyList();
+        }
+        String cartKey = CartConstant.CART_PREFIX + userInfoTo.getUserId();
+        List<CartItemVo> cartItemList = getCartItemList(cartKey);
+        if (cartItemList == null || cartItemList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        // 订单确认页只展示勾选的购物项
+        List<CartItemVo> checkedItems = cartItemList.stream()
+                .filter(item -> Boolean.TRUE.equals(item.getCheck()))
+                .collect(Collectors.toList());
+        if (checkedItems.isEmpty()) {
+            return checkedItems;
+        }
+
+        // 一次性批量查询商品信息，刷新最新价格与标题，避免循环远程调用放大网络开销
+        List<Long> skuIds = checkedItems.stream()
+                .map(CartItemVo::getSkuId)
+                .collect(Collectors.toList());
+        R productSkuInfo = productFeignService.getBatchInfo(skuIds);
+        if (productSkuInfo.getCode() == 0) {
+            List<SkuInfoVo> skuInfos = productSkuInfo.getData("skuInfos",
+                    new TypeReference<List<SkuInfoVo>>() {});
+            if (skuInfos != null && !skuInfos.isEmpty()) {
+                Map<Long, SkuInfoVo> skuInfoMap = skuInfos.stream()
+                        .collect(Collectors.toMap(SkuInfoVo::getSkuId, Function.identity(), (a, b) -> a));
+                for (CartItemVo item : checkedItems) {
+                    SkuInfoVo skuInfo = skuInfoMap.get(item.getSkuId());
+                    if (skuInfo != null) {
+                        item.setTitle(skuInfo.getSkuTitle());
+                        item.setImage(skuInfo.getSkuDefaultImg());
+                        item.setPrice(skuInfo.getPrice());
+                    }
+                }
+            }
+        }
+        return checkedItems;
     }
 
     /**

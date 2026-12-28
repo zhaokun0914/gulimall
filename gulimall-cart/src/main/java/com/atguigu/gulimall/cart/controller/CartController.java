@@ -8,7 +8,10 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
 
 /**
  * 购物车页面跳转与添加购物车控制器。
@@ -78,6 +81,15 @@ public class CartController {
     public String deleteItem(@RequestParam("skuId") Long skuId) {
         cartService.deleteItem(skuId);
         return "redirect:http://cart.gulimall.com/cart.html";
+    }
+
+    /**
+     * 获取当前登录用户购物车中已勾选的购物项，供订单服务确认订单页远程调用
+     */
+    @GetMapping("/currentUserCartItems")
+    @ResponseBody
+    public List<CartItemVo> getCurrentUserCartItems() {
+        return cartService.getUserCartItems();
     }
 
 }

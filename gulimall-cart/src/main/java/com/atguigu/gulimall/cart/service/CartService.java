@@ -3,6 +3,8 @@ package com.atguigu.gulimall.cart.service;
 import com.atguigu.gulimall.cart.vo.CartItemVo;
 import com.atguigu.gulimall.cart.vo.CartVo;
 
+import java.util.List;
+
 /**
  * 购物车业务
  */
@@ -42,5 +44,10 @@ public interface CartService {
      * 删除购物项
      */
     void deleteItem(Long skuId);
+
+    /**
+     * 获取当前登录用户购物车中已勾选的购物项，并刷新为商品最新价格
+     */
+    List<CartItemVo> getUserCartItems();
 
 }

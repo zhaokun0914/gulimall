@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 
@@ -35,6 +36,14 @@ public class SkuInfoController {
         return R.ok().put("page", page);
     }
 
+
+    /**
+     * 批量查询 sku 信息，供购物车服务一次性刷新多个购物项的最新价格
+     */
+    @PostMapping("/batchInfo")
+    public R batchInfo(@RequestBody List<Long> skuIds) {
+        return R.ok().put("skuInfos", skuInfoService.getSkuInfoListByIds(skuIds));
+    }
 
     /**
      * 信息

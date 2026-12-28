@@ -13,6 +13,12 @@ spring:
   # 关闭 thymeleaf 缓存，方便页面开发调试
   thymeleaf:
     cache: false
+  # 使用 Redis 存储 Session，实现各子域名共享登录状态
+  redis:
+    host: 127.0.0.1
+    port: 6379
+  session:
+    store-type: redis
   rabbitmq:
     host: 127.0.0.1
     port: 5672
@@ -39,3 +45,6 @@ mybatis-plus:
 
 server:
   port: 9000
+  servlet:
+    session:
+      timeout: 30m

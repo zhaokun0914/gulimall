@@ -7,6 +7,27 @@
 		<meta http-equiv="X-UA-Compatible" content="IE=EmulateIE" />
 		<link rel="stylesheet" type="text/css" href="/static/order/detail/bootstrap/css/bootstrap.min.css" />
 		<link rel="stylesheet" type="text/css" href="/static/order/detail/css/scss.css" />
+		<style>
+			/* 用户名过长时省略显示，避免撑乱顶部导航 */
+			#max header .min .header_ul_right {
+				width: auto;
+			}
+			#max header .min .header_ul_right > li:first-child {
+				width: auto;
+				max-width: 190px;
+				white-space: nowrap;
+			}
+			#max header .min .header_ul_right .login-nickname {
+				display: inline-block;
+				max-width: 130px;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				vertical-align: middle;
+				font-size: 12px;
+				margin-left: 0;
+			}
+		</style>
 	</head>
 
 	<body>
@@ -132,7 +153,7 @@
 					</ul>
 					<ul class="header_ul_right">
 						<li style="border: 0;">
-							<a href="/static/order/detail/denglu.html" class="aa">你好，请登录</a>
+							<a href="http://auth.gulimall.com/login.html" class="aa">你好，<span class="login-nickname">[[${session.loginUser==null?"请登录":session.loginUser.nickname}]]</span></a>
 						</li>
 						<li>
 							<a href="/static/order/detail/javascript:;" style="color: red;">免费注册</a> |</li>

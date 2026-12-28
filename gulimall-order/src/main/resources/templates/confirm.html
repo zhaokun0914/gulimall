@@ -38,6 +38,25 @@
 				justify-content: center;
 				margin-left: 0;
 			}
+			/* 用户名过长时省略显示，避免撑乱顶部导航 */
+			.header-right > li:first-child {
+				display: flex;
+				align-items: center;
+				max-width: 240px;
+				font-size: 12px;
+				color: #999;
+			}
+			.header-right > li:first-child img {
+				flex-shrink: 0;
+			}
+			.login-nickname {
+				display: inline-block;
+				max-width: 150px;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				vertical-align: middle;
+			}
 		</style>
 
 		<title></title>
@@ -109,7 +128,7 @@
 
 				</ul>
 				<ul class="header-right">
-					<li>尚硅谷<img src="/static/order/confirm/img/03.png" style="margin-bottom: 0px;margin-left3: 3px;" /><img src="/static/order/confirm/img/06.png" /></li>
+					<li><span class="login-nickname">[[${session.loginUser==null?"请登录":session.loginUser.nickname}]]</span><img src="/static/order/confirm/img/03.png" style="margin-bottom: 0px;margin-left3: 3px;" /><img src="/static/order/confirm/img/06.png" /></li>
 					<li>|</li>
 					<li class="spacer"></li>
 					<li><a href="/static/order/confirm/">我的订单</a></li>

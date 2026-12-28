@@ -5,13 +5,32 @@
 		<title></title>
     <link rel="stylesheet" href="/static/order/pay/css/style.css">
     <script src="/static/order/pay/js/jquery-3.1.1.min.js" charset="utf-8"></script>
+    <style>
+      /* 用户名过长时省略显示，避免撑乱顶部导航 */
+      .Jdbox_head ul li:first-child {
+        display: flex;
+        align-items: center;
+        max-width: 240px;
+      }
+      .Jdbox_head ul li:first-child .login-nickname {
+        display: inline-block;
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .Jdbox_head ul li:first-child span:last-child {
+        margin-left: 7px;
+        flex-shrink: 0;
+      }
+    </style>
 	</head>
 	<body>
     <div class="One_Jdbox">
       <div class="Jdbox_head">
         <img src="/static/order/pay/img/logo1.jpg" alt=""><span class="bank">收银台</span>
         <ul>
-          <li><span>尚硅谷</span><span>退出</span></li>
+          <li><span class="login-nickname">[[${session.loginUser==null?"":session.loginUser.nickname}]]</span><span>退出</span></li>
           <li>我的订单</li>
           <li>支付帮助</li>
         </ul>

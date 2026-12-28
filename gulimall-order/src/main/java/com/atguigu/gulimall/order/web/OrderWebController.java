@@ -1,6 +1,10 @@
 package com.atguigu.gulimall.order.web;
 
+import com.atguigu.gulimall.order.service.OrderService;
+import com.atguigu.gulimall.order.vo.OrderConfirmVo;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
@@ -10,11 +14,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 @Controller
 public class OrderWebController {
 
+    @Autowired
+    private OrderService orderService;
+
     /**
      * 跳转到订单确认（结算）页
      */
     @GetMapping("/toTrade")
-    public String toTrade() {
+    public String toTrade(Model model) {
+        OrderConfirmVo confirmVo = orderService.confirmOrder();
+        model.addAttribute("confirmOrder", confirmVo);
         return "confirm";
     }
 

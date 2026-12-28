@@ -20,7 +20,6 @@ public class GulimallFeignConfig {
         return requestTemplate -> {
             ServletRequestAttributes attributes =
                     (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            RequestContextHolder.currentRequestAttributes();
             if (attributes != null) {
                 HttpServletRequest request = attributes.getRequest();
                 String cookie = request.getHeader("Cookie");

@@ -57,6 +57,79 @@
 				white-space: nowrap;
 				vertical-align: middle;
 			}
+			/* 订单确认页多商品时：左侧配送方式固定宽度，右侧商品清单纵向排列 */
+			.section .top_1 {
+				display: flex;
+				align-items: stretch;
+			}
+			.section .top_1 .to_left {
+				flex-shrink: 0;
+				height: auto;
+				min-height: 300px;
+			}
+			.section .top_1 .to_right {
+				flex: 1;
+				width: auto;
+				height: auto;
+				min-height: 300px;
+			}
+			.section .top_1 .to_right .order-item {
+				display: block;
+				margin-left: 0;
+				padding: 0 10px 5px;
+			}
+			.section .top_1 .to_right .order-item .yun1 {
+				display: flex;
+				margin-left: 0;
+			}
+			.section .top_1 .to_right .order-item .yun1 .mi {
+				min-width: 0;
+			}
+			.section .top_1 .to_right .order-item .hh1 {
+				width: 100%;
+				margin: 8px 0;
+			}
+			.section .top_1 .to_right .order-item p .money {
+				float: right;
+				margin-left: 0;
+			}
+			.section .top_1 .to_right .order-item .mi .item-title {
+				line-height: 18px;
+				margin: 5px 5px 2px;
+			}
+			.section .top_1 .to_right .order-item .mi .item-meta {
+				margin: 2px 5px 5px;
+			}
+			.section .top_1 .to_right .order-item .mi .item-meta span {
+				margin-left: 0;
+				margin-right: 20px;
+			}
+			/* 商品较多时结算区域高度自适应，避免底部金额与按钮溢出边框 */
+			.section {
+				height: auto;
+				min-height: 1200px;
+				padding-bottom: 20px;
+			}
+			.section::after {
+				content: "";
+				display: table;
+				clear: both;
+			}
+			.section .xia {
+				box-sizing: border-box;
+				width: calc(100% - 40px);
+				margin: 0 20px;
+			}
+			.section .xia .yfze {
+				box-sizing: border-box;
+				width: 100%;
+				margin-left: 0;
+			}
+			.section .xia .tijiao {
+				display: block;
+				margin-left: auto;
+				margin-right: 0;
+			}
 		</style>
 
 		<title></title>
@@ -709,19 +782,21 @@
 				</p>
 				<p class="kg" style="color:#666666;margin-top: 13px;font-size: 12px">总重量 :<span style="color:#999999;font-size: 12px">0.095kg</span></p>
 			</div>
-			<div class="to_right" th:each="item:${confirmOrder.items}">
+			<div class="to_right">
 				<h5>商家：谷粒学院自营</h5>
 				<div><button>换购</button><span>已购满20.00元，再加49.90元，可返回购物车领取赠品</span></div>
-				<!--图片-->
-				<div class="yun1">
-					<img th:src="${item.image}" class="yun"/>
-					<div class="mi">
-						<p>[[${item.title}]] <span style="color: red;"> ￥ [[${#numbers.formatDecimal(item.price, 1, 2)}]]</span> <span> x[[${item.count}]] </span></p>
-						<p>[[${item.skuAttrValues}]] <span>[[${item.weight}]]kg</span></p>
-						<p class="tui-1"><img src="/static/order/confirm/img/i_07.png" />支持7天无理由退货</p>
+				<div class="order-item" th:each="item:${confirmOrder.items}">
+					<!--图片-->
+					<div class="yun1">
+						<img th:src="${item.image}" class="yun"/>
+						<div class="mi">
+							<p class="item-title">[[${item.title}]]</p>
+							<p class="item-meta"><span style="color: red;">￥ [[${#numbers.formatDecimal(item.price, 1, 2)}]]</span> <span> x[[${item.count}]] </span> <span style="color: red;">[[${confirmOrder.stocks[item.skuId] == true ? '有货' : '无货'}]]</span></p>
+							<p>[[${item.skuAttrValues}]] <span>[[${item.weight}]]kg</span></p>
+							<p class="tui-1"><img src="/static/order/confirm/img/i_07.png" />支持7天无理由退货</p>
+						</div>
 					</div>
 				</div>
-
 				<div class="hh1"></div>
 				<p>退换无忧 <span class="money">￥ 0.00</span></p>
 			</div>

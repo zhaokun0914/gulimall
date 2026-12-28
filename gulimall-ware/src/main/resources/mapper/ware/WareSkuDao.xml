@@ -22,4 +22,20 @@
         SELECT SUM(stock - stock_locked) FROM wms_ware_sku WHERE sku_id = #{skuId}
     </select>
 
+    <resultMap id="skuHasStockMap" type="com.atguigu.common.to.SkuHasStockVo">
+        <result property="skuId" column="sku_id"/>
+        <result property="hasStock" column="has_stock"/>
+    </resultMap>
+
+    <!-- 批量查询多个 sku 的库存状态：按 sku_id 分组汇总可用库存 -->
+    <select id="getSkuHasStock" resultMap="skuHasStockMap">
+        SELECT sku_id, SUM(stock - stock_locked) &gt; 0 AS has_stock
+        FROM wms_ware_sku
+        WHERE sku_id IN
+        <foreach collection="skuIds" item="skuId" open="(" separator="," close=")">
+            #{skuId}
+        </foreach>
+        GROUP BY sku_id
+    </select>
+
 </mapper>

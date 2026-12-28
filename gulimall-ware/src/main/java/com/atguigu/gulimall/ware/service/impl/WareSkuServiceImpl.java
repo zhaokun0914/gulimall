@@ -15,6 +15,7 @@ import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -83,11 +84,18 @@ public class WareSkuServiceImpl extends ServiceImpl<WareSkuDao, WareSkuEntity> i
 
     @Override
     public List<SkuHasStockVo> getSkuHasStock(List<Long> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        // 一次批量查询所有 sku 的聚合库存，避免循环查询数据库
+        List<SkuHasStockVo> stockList = baseMapper.getSkuHasStock(skuIds);
+        Map<Long, Boolean> stockMap = stockList.stream()
+                .collect(Collectors.toMap(SkuHasStockVo::getSkuId, SkuHasStockVo::getHasStock, (a, b) -> a));
         return skuIds.stream().map(skuId -> {
             SkuHasStockVo vo = new SkuHasStockVo();
-            Long count = baseMapper.getSkuStock(skuId);
             vo.setSkuId(skuId);
-            vo.setHasStock(count != null && count > 0);
+            // 没有库存记录的 sku 视为无货
+            vo.setHasStock(Boolean.TRUE.equals(stockMap.get(skuId)));
             return vo;
         }).collect(Collectors.toList());
     }

@@ -2,6 +2,7 @@ package com.atguigu.gulimall.order.service.impl;
 
 import com.alibaba.fastjson.TypeReference;
 import com.atguigu.common.exception.RRException;
+import com.atguigu.common.to.SkuHasStockVo;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.common.utils.Query;
 import com.atguigu.common.utils.R;
@@ -10,6 +11,7 @@ import com.atguigu.gulimall.order.dao.OrderDao;
 import com.atguigu.gulimall.order.entity.OrderEntity;
 import com.atguigu.gulimall.order.feign.CartFeignService;
 import com.atguigu.gulimall.order.feign.MemberFeignService;
+import com.atguigu.gulimall.order.feign.WareFeignService;
 import com.atguigu.gulimall.order.interceptor.LoginUserInterceptor;
 import com.atguigu.gulimall.order.service.OrderService;
 import com.atguigu.gulimall.order.vo.MemberAddressVo;
@@ -32,7 +34,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 
 @Slf4j
@@ -49,6 +53,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
 
     @Autowired
     private CartFeignService cartFeignService;
+
+    @Autowired
+    private WareFeignService wareFeignService;
 
     @Autowired
     private ThreadPoolExecutor executor;
@@ -92,9 +99,32 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
                 withRequestContext(() -> cartFeignService.getCurrentUserCartItems(), requestAttributes),
                 executor);
 
-        // 带超时等待，两个任务并行执行
+        // 3. 拿到购物项后异步查询这些 sku 的库存状态
+        CompletableFuture<Map<Long, Boolean>> stocksFuture = itemsFuture.thenApplyAsync(
+                withRequestContextFunc(items -> {
+                    List<Long> skuIds = items.stream()
+                            .map(OrderItemVo::getSkuId)
+                            .collect(Collectors.toList());
+                    if (skuIds.isEmpty()) {
+                        return Collections.<Long, Boolean>emptyMap();
+                    }
+                    R stockResp = wareFeignService.getSkuHasStock(skuIds);
+                    if (stockResp.getCode() != 0) {
+                        log.error("查询商品库存失败，skuIds={}，msg={}", skuIds, stockResp.get("msg"));
+                        throw new RRException("查询库存失败");
+                    }
+                    List<SkuHasStockVo> stockVos = stockResp.getData(
+                            new TypeReference<List<SkuHasStockVo>>() {});
+                    if (stockVos == null) {
+                        return Collections.<Long, Boolean>emptyMap();
+                    }
+                    return stockVos.stream().collect(Collectors.toMap(
+                            SkuHasStockVo::getSkuId, SkuHasStockVo::getHasStock, (a, b) -> a));
+                }, requestAttributes), executor);
+
+        // 带超时等待：收货地址与购物项并行，库存查询在购物项完成后串行执行
         try {
-            CompletableFuture.allOf(addressFuture, itemsFuture)
+            CompletableFuture.allOf(addressFuture, itemsFuture, stocksFuture)
                     .get(CONFIRM_ORDER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
             log.error("订单确认页数据查询超时，memberId={}", memberRespVo.getId(), e);
@@ -107,13 +137,15 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
 
         // 任一核心数据未完成或失败则快速失败，不展示残缺的订单确认页
         if (!addressFuture.isDone() || addressFuture.isCompletedExceptionally()
-                || !itemsFuture.isDone() || itemsFuture.isCompletedExceptionally()) {
+                || !itemsFuture.isDone() || itemsFuture.isCompletedExceptionally()
+                || !stocksFuture.isDone() || stocksFuture.isCompletedExceptionally()) {
             throw new RRException("订单确认页数据获取失败");
         }
 
         confirmVo.setMemberAddressVos(addressFuture.getNow(Collections.emptyList()));
         confirmVo.setItems(itemsFuture.getNow(Collections.emptyList()));
-        // 3. 会员积分（来自登录信息，无需远程查询）
+        confirmVo.setStocks(stocksFuture.getNow(Collections.emptyMap()));
+        // 4. 会员积分（来自登录信息，无需远程查询）
         confirmVo.setIntegration(memberRespVo.getIntegration());
 
         return confirmVo;
@@ -130,6 +162,23 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
                     RequestContextHolder.setRequestAttributes(requestAttributes, true);
                 }
                 return supplier.get();
+            } finally {
+                RequestContextHolder.resetRequestAttributes();
+            }
+        };
+    }
+
+    /**
+     * 函数式异步任务的请求上下文包装，用于依赖前序任务的 CompletableFuture 链式调用。
+     */
+    private <T, R> Function<T, R> withRequestContextFunc(Function<T, R> function,
+                                                         RequestAttributes requestAttributes) {
+        return input -> {
+            try {
+                if (requestAttributes != null) {
+                    RequestContextHolder.setRequestAttributes(requestAttributes, true);
+                }
+                return function.apply(input);
             } finally {
                 RequestContextHolder.resetRequestAttributes();
             }

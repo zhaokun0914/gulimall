@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.order.entity.OrderEntity;
 import com.atguigu.gulimall.order.vo.OrderConfirmVo;
+import com.atguigu.gulimall.order.vo.OrderSubmitVo;
 
 import java.util.Map;
 
@@ -22,5 +23,10 @@ public interface OrderService extends IService<OrderEntity> {
      * 获取订单确认页所需的数据
      */
     OrderConfirmVo confirmOrder();
+
+    /**
+     * 提交订单
+     */
+    OrderEntity submitOrder(OrderSubmitVo vo);
 }
 

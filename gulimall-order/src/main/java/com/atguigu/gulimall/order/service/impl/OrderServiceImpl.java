@@ -1,7 +1,9 @@
 package com.atguigu.gulimall.order.service.impl;
 
+import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.TypeReference;
 import com.atguigu.common.exception.RRException;
+import com.atguigu.common.constant.OrderConstant;
 import com.atguigu.common.to.SkuHasStockVo;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.common.utils.Query;
@@ -9,24 +11,30 @@ import com.atguigu.common.utils.R;
 import com.atguigu.common.vo.MemberRespVo;
 import com.atguigu.gulimall.order.dao.OrderDao;
 import com.atguigu.gulimall.order.entity.OrderEntity;
+import com.atguigu.gulimall.order.entity.OrderItemEntity;
 import com.atguigu.gulimall.order.feign.CartFeignService;
 import com.atguigu.gulimall.order.feign.MemberFeignService;
 import com.atguigu.gulimall.order.feign.WareFeignService;
 import com.atguigu.gulimall.order.interceptor.LoginUserInterceptor;
+import com.atguigu.gulimall.order.service.OrderItemService;
 import com.atguigu.gulimall.order.service.OrderService;
 import com.atguigu.gulimall.order.vo.MemberAddressVo;
 import com.atguigu.gulimall.order.vo.OrderConfirmVo;
 import com.atguigu.gulimall.order.vo.OrderItemVo;
+import com.atguigu.gulimall.order.vo.OrderSubmitVo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
  import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -34,6 +42,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -56,6 +66,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
 
     @Autowired
     private WareFeignService wareFeignService;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    @Autowired
+    private OrderItemService orderItemService;
 
     @Autowired
     private ThreadPoolExecutor executor;
@@ -148,7 +164,107 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         // 4. 会员积分（来自登录信息，无需远程查询）
         confirmVo.setIntegration(memberRespVo.getIntegration());
 
+        // 5. 生成防重提交令牌并缓存到 Redis，提交订单时校验并删除
+        String token = UUID.randomUUID().toString().replace("-", "");
+        redisTemplate.opsForValue().set(OrderConstant.USER_ORDER_TOKEN_PREFIX + memberRespVo.getId(),
+                token, 30, TimeUnit.MINUTES);
+        confirmVo.setOrderToken(token);
+
         return confirmVo;
+    }
+
+    @Override
+    public OrderEntity submitOrder(OrderSubmitVo vo) {
+        MemberRespVo memberRespVo = LoginUserInterceptor.loginUser.get();
+        if (memberRespVo == null) {
+            throw new RRException("用户未登录");
+        }
+
+        // 1. 校验并删除防重提交令牌
+        String tokenKey = OrderConstant.USER_ORDER_TOKEN_PREFIX + memberRespVo.getId();
+        String cachedToken = redisTemplate.opsForValue().get(tokenKey);
+        if (cachedToken == null || vo.getOrderToken() == null || !cachedToken.equals(vo.getOrderToken())) {
+            throw new RRException("订单令牌校验失败，请刷新页面后重新提交");
+        }
+        redisTemplate.delete(tokenKey);
+
+        // 2. 获取当前购物项与收货地址
+        List<OrderItemVo> items = cartFeignService.getCurrentUserCartItems();
+        if (items == null || items.isEmpty()) {
+            throw new RRException("购物车中没有可结算的商品");
+        }
+        R addressResp = memberFeignService.getAddress(memberRespVo.getId());
+        List<MemberAddressVo> addresses = addressResp.getData("addresses",
+                new TypeReference<List<MemberAddressVo>>() {});
+        MemberAddressVo address = addresses == null ? null : addresses.stream()
+                .filter(addr -> addr.getId() != null && addr.getId().equals(vo.getAddrId()))
+                .findFirst().orElse(null);
+        if (address == null) {
+            throw new RRException("收货地址不存在");
+        }
+
+        // 3. 计算金额
+        BigDecimal totalAmount = items.stream()
+                .map(item -> item.getPrice().multiply(new BigDecimal(item.getCount())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal payAmount = vo.getPayPrice() != null ? vo.getPayPrice() : totalAmount;
+        BigDecimal freightAmount = payAmount.subtract(totalAmount).max(BigDecimal.ZERO);
+
+        // 4. 保存订单与订单项
+        String orderSn = System.currentTimeMillis()
+                + String.valueOf(ThreadLocalRandom.current().nextInt(1000, 10000));
+        OrderEntity order = new OrderEntity();
+        order.setMemberId(memberRespVo.getId());
+        order.setMemberUsername(memberRespVo.getUsername());
+        order.setOrderSn(orderSn);
+        order.setCreateTime(new Date());
+        order.setTotalAmount(totalAmount);
+        order.setPayAmount(payAmount);
+        order.setFreightAmount(freightAmount);
+        order.setPromotionAmount(BigDecimal.ZERO);
+        order.setIntegrationAmount(BigDecimal.ZERO);
+        order.setCouponAmount(BigDecimal.ZERO);
+        order.setDiscountAmount(BigDecimal.ZERO);
+        order.setPayType(vo.getPayType() == null ? 1 : vo.getPayType());
+        order.setSourceType(0);
+        order.setStatus(0);
+        order.setAutoConfirmDay(7);
+        order.setIntegration(0);
+        order.setGrowth(0);
+        order.setReceiverName(address.getName());
+        order.setReceiverPhone(address.getPhone());
+        order.setReceiverPostCode(address.getPostCode());
+        order.setReceiverProvince(address.getProvince());
+        order.setReceiverCity(address.getCity());
+        order.setReceiverRegion(address.getRegion());
+        order.setReceiverDetailAddress(address.getDetailAddress());
+        order.setNote(vo.getNote());
+        order.setConfirmStatus(0);
+        order.setDeleteStatus(0);
+        order.setUseIntegration(0);
+        this.save(order);
+
+        List<OrderItemEntity> orderItems = items.stream().map(item -> {
+            OrderItemEntity orderItem = new OrderItemEntity();
+            orderItem.setOrderId(order.getId());
+            orderItem.setOrderSn(orderSn);
+            orderItem.setSkuId(item.getSkuId());
+            orderItem.setSkuName(item.getTitle());
+            orderItem.setSkuPic(item.getImage());
+            orderItem.setSkuPrice(item.getPrice());
+            orderItem.setSkuQuantity(item.getCount());
+            orderItem.setSkuAttrsVals(JSON.toJSONString(item.getSkuAttrValues()));
+            orderItem.setPromotionAmount(BigDecimal.ZERO);
+            orderItem.setCouponAmount(BigDecimal.ZERO);
+            orderItem.setIntegrationAmount(BigDecimal.ZERO);
+            orderItem.setRealAmount(item.getPrice().multiply(new BigDecimal(item.getCount())));
+            orderItem.setGiftIntegration(0);
+            orderItem.setGiftGrowth(0);
+            return orderItem;
+        }).collect(Collectors.toList());
+        orderItemService.saveBatch(orderItems);
+
+        return order;
     }
 
     /**

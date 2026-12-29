@@ -892,7 +892,12 @@
 				<p class="yfze_a"><span class="z">应付总额：</span><span class="hq">￥<b id="payPriceEle">[[${#numbers.formatDecimal(confirmOrder.payPrice, 1, 2)}]]</b></span></p>
 				<p class="yfze_b">寄送至：<b id="detailAddr"></b><span class="receiver-label">收货人：</span><b id="receiver"></b></p>
 			</div>
-			<button class="tijiao">提交订单</button>
+			<form action="http://order.gulimall.com/submit" method="post">
+				<input type="hidden" name="addrId" id="addrIdInput">
+				<input type="hidden" name="payPrice" id="payPriceInput">
+				<input type="hidden" name="orderToken" id="orderTokenInput" th:value="${confirmOrder.orderToken}">
+				<button class="tijiao" type="submit">提交订单</button>
+			</form>
 		</div>
 		</div>
 
@@ -1169,6 +1174,9 @@
                     // 设置收货人信息
                     $("#detailAddr").text(resp.data.address.province + " " + resp.data.address.detailAddress);
                     $("#receiver").text(resp.data.address.name);
+                    // 刷新提交订单表单的隐藏字段
+                    $("#addrIdInput").val(addrId);
+                    $("#payPriceInput").val(payPrice.toFixed(2));
                 })
             }
 

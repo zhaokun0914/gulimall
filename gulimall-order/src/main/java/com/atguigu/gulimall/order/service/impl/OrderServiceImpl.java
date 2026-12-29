@@ -28,6 +28,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
  import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -57,6 +58,17 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
      * 订单确认页远程查询的超时时间（秒），避免慢调用无限阻塞请求线程
      */
     private static final long CONFIRM_ORDER_TIMEOUT_SECONDS = 2;
+
+    /**
+     * 原子校验并删除订单防重令牌的 Lua 脚本：
+     * 令牌一致时删除并返回 1，否则返回 0，避免 get 与 delete 分开执行时的并发重复提交问题。
+     */
+    private static final String ORDER_TOKEN_CHECK_LUA =
+            "if redis.call('get', KEYS[1]) == ARGV[1] then " +
+            "    return redis.call('del', KEYS[1]) " +
+            "else " +
+            "    return 0 " +
+            "end";
 
     @Autowired
     private MemberFeignService memberFeignService;
@@ -180,13 +192,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
             throw new RRException("用户未登录");
         }
 
-        // 1. 校验并删除防重提交令牌
+        // 1. 通过 Lua 脚本原子校验并删除防重提交令牌，避免并发重复提交
         String tokenKey = OrderConstant.USER_ORDER_TOKEN_PREFIX + memberRespVo.getId();
-        String cachedToken = redisTemplate.opsForValue().get(tokenKey);
-        if (cachedToken == null || vo.getOrderToken() == null || !cachedToken.equals(vo.getOrderToken())) {
+        if (vo.getOrderToken() == null) {
             throw new RRException("订单令牌校验失败，请刷新页面后重新提交");
         }
-        redisTemplate.delete(tokenKey);
+        Long tokenResult = redisTemplate.execute(
+                new DefaultRedisScript<>(ORDER_TOKEN_CHECK_LUA, Long.class),
+                Collections.singletonList(tokenKey),
+                vo.getOrderToken());
+        if (tokenResult == null || tokenResult == 0) {
+            throw new RRException("订单令牌校验失败，请刷新页面后重新提交");
+        }
 
         // 2. 获取当前购物项与收货地址
         List<OrderItemVo> items = cartFeignService.getCurrentUserCartItems();

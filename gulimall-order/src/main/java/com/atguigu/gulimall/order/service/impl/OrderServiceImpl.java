@@ -31,7 +31,6 @@ import com.atguigu.gulimall.order.vo.SubmitOrderResponseVo;
 import com.atguigu.gulimall.order.vo.WareSkuLockVo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,9 +43,12 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -63,6 +65,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
      * 订单确认页远程查询的超时时间（秒），避免慢调用无限阻塞请求线程
      */
     private static final long CONFIRM_ORDER_TIMEOUT_SECONDS = 2;
+
+    /**
+     * 订单号时间部分格式：年月日时分秒
+     */
+    private static final DateTimeFormatter ORDER_SN_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     /**
      * 原子校验并删除订单防重令牌的 Lua 脚本：
@@ -265,8 +273,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
     private OrderCreateTo createOrder(MemberRespVo memberRespVo, OrderSubmitVo submitVo) {
         OrderCreateTo createTo = new OrderCreateTo();
 
-        // 用 IdWorker 生成订单号
-        String orderSn = IdWorker.getTimeId();
+        // 订单号：14 位时间（精确到秒）+ 5 位随机数，共 19 位，避免超出 order_sn 字段长度限制
+        String orderSn = LocalDateTime.now().format(ORDER_SN_TIME_FORMATTER)
+                + String.format("%05d", ThreadLocalRandom.current().nextInt(100000));
 
         // 构建订单
         OrderEntity entity = buildOrder(memberRespVo, submitVo, orderSn);

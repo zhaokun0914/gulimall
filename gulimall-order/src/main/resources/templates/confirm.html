@@ -892,7 +892,7 @@
 				<p class="yfze_a"><span class="z">应付总额：</span><span class="hq">￥<b id="payPriceEle">[[${#numbers.formatDecimal(confirmOrder.payPrice, 1, 2)}]]</b></span></p>
 				<p class="yfze_b">寄送至：<b id="detailAddr"></b><span class="receiver-label">收货人：</span><b id="receiver"></b></p>
 			</div>
-			<form action="http://order.gulimall.com/submit" method="post">
+			<form action="http://order.gulimall.com/submitOrder" method="post">
 				<input type="hidden" name="addrId" id="addrIdInput">
 				<input type="hidden" name="payPrice" id="payPriceInput">
 				<input type="hidden" name="orderToken" id="orderTokenInput" th:value="${confirmOrder.orderToken}">

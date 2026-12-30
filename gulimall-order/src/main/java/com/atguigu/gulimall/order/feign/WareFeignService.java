@@ -2,13 +2,15 @@ package com.atguigu.gulimall.order.feign;
 
 import com.atguigu.common.utils.R;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.List;
 
 /**
- * 远程调用仓储服务，查询订单确认页所需的商品库存状态
+ * 远程调用仓储服务，查询订单确认页库存状态与运费
  */
 @FeignClient("gulimall-ware")
 public interface WareFeignService {
@@ -18,5 +20,11 @@ public interface WareFeignService {
      */
     @PostMapping("/ware/waresku/hasStock")
     R getSkuHasStock(@RequestBody List<Long> skuIds);
+
+    /**
+     * 根据收货地址 id 查询运费与收货地址信息
+     */
+    @RequestMapping("/ware/wareinfo/fare/{addrId}")
+    R getFare(@PathVariable("addrId") Long addrId);
 
 }

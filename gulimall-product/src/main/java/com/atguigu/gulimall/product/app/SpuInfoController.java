@@ -71,6 +71,15 @@ public class SpuInfoController {
     }
 
     /**
+     * 根据 skuId 查询所属 SPU 信息，供订单服务构造订单项远程调用
+     */
+    @RequestMapping("/skuId/{skuId}")
+    public R getSpuBySkuId(@PathVariable("skuId") Long skuId) {
+        SpuInfoEntity spuInfoEntity = spuInfoService.getSpuBySkuId(skuId);
+        return R.ok().setData(spuInfoEntity);
+    }
+
+    /**
      * 商品上架
      */
     @PostMapping("/{spuId}/up")

@@ -5,6 +5,7 @@ import com.atguigu.common.utils.PageUtils;
 import com.atguigu.gulimall.order.entity.OrderEntity;
 import com.atguigu.gulimall.order.vo.OrderConfirmVo;
 import com.atguigu.gulimall.order.vo.OrderSubmitVo;
+import com.atguigu.gulimall.order.vo.SubmitOrderResponseVo;
 
 import java.util.Map;
 
@@ -27,6 +28,6 @@ public interface OrderService extends IService<OrderEntity> {
     /**
      * 提交订单
      */
-    OrderEntity submitOrder(OrderSubmitVo vo);
+    SubmitOrderResponseVo submitOrder(OrderSubmitVo vo);
 }
 

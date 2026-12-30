@@ -43,6 +43,15 @@ public class WareInfoController {
     }
 
     /**
+     * 根据收货地址 id 查询运费，供订单服务远程调用
+     */
+    @RequestMapping("/fare/{addrId}")
+    public R getFareByAddrId(@PathVariable("addrId") Long addrId) {
+        FareVo fare = wareInfoService.getFare(addrId);
+        return R.ok().setData(fare);
+    }
+
+    /**
      * 列表
      */
     @RequestMapping("/list")

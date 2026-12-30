@@ -35,5 +35,10 @@ public interface SpuInfoService extends IService<SpuInfoEntity> {
      * 商品上架：构造 SKU 的 ES 基本数据
      */
     void up(Long spuId);
+
+    /**
+     * 根据 skuId 查询所属的 SPU 信息
+     */
+    SpuInfoEntity getSpuBySkuId(Long skuId);
 }
 

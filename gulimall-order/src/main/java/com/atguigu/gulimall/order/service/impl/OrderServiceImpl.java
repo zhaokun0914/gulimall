@@ -1,6 +1,5 @@
 package com.atguigu.gulimall.order.service.impl;
 
-import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.TypeReference;
 import com.atguigu.common.exception.RRException;
 import com.atguigu.common.constant.OrderConstant;
@@ -12,39 +11,43 @@ import com.atguigu.common.vo.MemberRespVo;
 import com.atguigu.gulimall.order.dao.OrderDao;
 import com.atguigu.gulimall.order.entity.OrderEntity;
 import com.atguigu.gulimall.order.entity.OrderItemEntity;
+import com.atguigu.gulimall.order.enums.OrderStatusEnum;
 import com.atguigu.gulimall.order.feign.CartFeignService;
 import com.atguigu.gulimall.order.feign.MemberFeignService;
+import com.atguigu.gulimall.order.feign.ProductFeignService;
 import com.atguigu.gulimall.order.feign.WareFeignService;
 import com.atguigu.gulimall.order.interceptor.LoginUserInterceptor;
 import com.atguigu.gulimall.order.service.OrderItemService;
 import com.atguigu.gulimall.order.service.OrderService;
+import com.atguigu.gulimall.order.to.OrderCreateTo;
+import com.atguigu.gulimall.order.to.SpuInfoTo;
+import com.atguigu.gulimall.order.vo.FareVo;
 import com.atguigu.gulimall.order.vo.MemberAddressVo;
 import com.atguigu.gulimall.order.vo.OrderConfirmVo;
 import com.atguigu.gulimall.order.vo.OrderItemVo;
 import com.atguigu.gulimall.order.vo.OrderSubmitVo;
+import com.atguigu.gulimall.order.vo.SubmitOrderResponseVo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
- import lombok.extern.slf4j.Slf4j;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
 import java.math.BigDecimal;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -86,6 +89,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
     private OrderItemService orderItemService;
 
     @Autowired
+    private ProductFeignService productFeignService;
+
+    @Autowired
     private ThreadPoolExecutor executor;
 
     @Override
@@ -102,9 +108,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
     public OrderConfirmVo confirmOrder() {
         OrderConfirmVo confirmVo = new OrderConfirmVo();
         MemberRespVo memberRespVo = LoginUserInterceptor.loginUser.get();
-        if (memberRespVo == null) {
-            throw new RRException("用户未登录");
-        }
 
         // 在主线程捕获当前请求上下文，交给异步任务在工作线程中恢复，
         // 否则 RequestContextHolder 在线程池线程中取不到请求，Feign 拦截器会丢失 Cookie
@@ -185,103 +188,117 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         return confirmVo;
     }
 
+    @Transactional
     @Override
-    public OrderEntity submitOrder(OrderSubmitVo vo) {
+    public SubmitOrderResponseVo submitOrder(OrderSubmitVo submitVo) {
+        SubmitOrderResponseVo responseVo = new SubmitOrderResponseVo();
+        responseVo.setCode(0);
+        // 1. 验证防重令牌
         MemberRespVo memberRespVo = LoginUserInterceptor.loginUser.get();
-        if (memberRespVo == null) {
-            throw new RRException("用户未登录");
+        String script = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
+        Long execute = redisTemplate.execute(
+                new DefaultRedisScript<>(script, Long.class),
+                Collections.singletonList(OrderConstant.USER_ORDER_TOKEN_PREFIX + memberRespVo.getId()),
+                submitVo.getOrderToken());
+        if (execute == null || execute == 0L) {
+            // 1.1 防重令牌验证失败
+            responseVo.setCode(1);
+            return responseVo;
+        } else {
+            // 2. 创建订单、订单项
+            OrderCreateTo order = createOrder(memberRespVo, submitVo);
+            // 3. 保存订单
+            saveOrder(order);
+            responseVo.setOrder(order.getOrder());
+            responseVo.setCode(0);
+            return responseVo;
         }
+    }
 
-        // 1. 通过 Lua 脚本原子校验并删除防重提交令牌，避免并发重复提交
-        String tokenKey = OrderConstant.USER_ORDER_TOKEN_PREFIX + memberRespVo.getId();
-        if (vo.getOrderToken() == null) {
-            throw new RRException("订单令牌校验失败，请刷新页面后重新提交");
+    private void saveOrder(OrderCreateTo orderCreateTo) {
+        OrderEntity order = orderCreateTo.getOrder();
+        order.setCreateTime(new Date());
+        order.setModifyTime(new Date());
+        this.save(order);
+        List<OrderItemEntity> orderItems = orderCreateTo.getOrderItems();
+        if (orderItems != null && !orderItems.isEmpty()) {
+            orderItems.forEach(item -> item.setOrderId(order.getId()));
+            orderItemService.saveBatch(orderItems);
         }
-        Long tokenResult = redisTemplate.execute(
-                new DefaultRedisScript<>(ORDER_TOKEN_CHECK_LUA, Long.class),
-                Collections.singletonList(tokenKey),
-                vo.getOrderToken());
-        if (tokenResult == null || tokenResult == 0) {
-            throw new RRException("订单令牌校验失败，请刷新页面后重新提交");
-        }
+    }
 
-        // 2. 获取当前购物项与收货地址
-        List<OrderItemVo> items = cartFeignService.getCurrentUserCartItems();
-        if (items == null || items.isEmpty()) {
-            throw new RRException("购物车中没有可结算的商品");
+    private OrderCreateTo createOrder(MemberRespVo memberRespVo, OrderSubmitVo submitVo) {
+        OrderCreateTo createTo = new OrderCreateTo();
+
+        // 用 IdWorker 生成订单号
+        String orderSn = IdWorker.getTimeId();
+
+        // 构建订单
+        OrderEntity entity = buildOrder(memberRespVo, submitVo, orderSn);
+
+        // 构建订单项
+        List<OrderItemEntity> orderItemEntities = buildOrderItems();
+
+        // 计算价格
+
+
+        return createTo;
+    }
+
+    private List<OrderItemEntity> buildOrderItems() {
+        List<OrderItemVo> currentUserCartItems = cartFeignService.getCurrentUserCartItems();
+        if (currentUserCartItems != null && !currentUserCartItems.isEmpty()) {
+            List<OrderItemEntity> itemEntities = currentUserCartItems.stream().map(cartItem -> {
+                OrderItemEntity itemEntity = buildOrderItem(cartItem);
+                return itemEntity;
+            }).collect(Collectors.toList());
+            return itemEntities;
         }
-        R addressResp = memberFeignService.getAddress(memberRespVo.getId());
-        List<MemberAddressVo> addresses = addressResp.getData("addresses",
-                new TypeReference<List<MemberAddressVo>>() {});
-        MemberAddressVo address = addresses == null ? null : addresses.stream()
-                .filter(addr -> addr.getId() != null && addr.getId().equals(vo.getAddrId()))
-                .findFirst().orElse(null);
-        if (address == null) {
+        return new ArrayList<>();
+    }
+
+    private OrderItemEntity buildOrderItem(OrderItemVo item) {
+
+        return null;
+    }
+
+    private OrderEntity buildOrder(MemberRespVo memberRespVo, OrderSubmitVo submitVo, String orderSn) {
+
+        OrderEntity orderEntity = new OrderEntity();
+
+        orderEntity.setOrderSn(orderSn);
+
+        // 2) 设置用户信息
+        orderEntity.setMemberId(memberRespVo.getId());
+        orderEntity.setMemberUsername(memberRespVo.getUsername());
+
+        // 3) 获取邮费和收件人信息并设置
+        R fareResp = wareFeignService.getFare(submitVo.getAddrId());
+        if (fareResp.getCode() != 0) {
+            log.error("查询运费失败，addrId={}，msg={}", submitVo.getAddrId(), fareResp.get("msg"));
+            throw new RRException("查询运费失败");
+        }
+        FareVo fareVo = fareResp.getData(new TypeReference<FareVo>() {});
+        if (fareVo == null) {
             throw new RRException("收货地址不存在");
         }
+        BigDecimal fare = fareVo.getFare();
+        orderEntity.setFreightAmount(fare);
+        MemberAddressVo address = fareVo.getAddress();
+        orderEntity.setReceiverName(address.getName());
+        orderEntity.setReceiverPhone(address.getPhone());
+        orderEntity.setReceiverPostCode(address.getPostCode());
+        orderEntity.setReceiverProvince(address.getProvince());
+        orderEntity.setReceiverCity(address.getCity());
+        orderEntity.setReceiverRegion(address.getRegion());
+        orderEntity.setReceiverDetailAddress(address.getDetailAddress());
 
-        // 3. 计算金额
-        BigDecimal totalAmount = items.stream()
-                .map(item -> item.getPrice().multiply(new BigDecimal(item.getCount())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal payAmount = vo.getPayPrice() != null ? vo.getPayPrice() : totalAmount;
-        BigDecimal freightAmount = payAmount.subtract(totalAmount).max(BigDecimal.ZERO);
+        // 4) 设置订单相关的状态信息
+        orderEntity.setStatus(OrderStatusEnum.CREATE_NEW.getCode());
+        orderEntity.setConfirmStatus(0);
+        orderEntity.setAutoConfirmDay(7);
 
-        // 4. 保存订单与订单项
-        String orderSn = System.currentTimeMillis()
-                + String.valueOf(ThreadLocalRandom.current().nextInt(1000, 10000));
-        OrderEntity order = new OrderEntity();
-        order.setMemberId(memberRespVo.getId());
-        order.setMemberUsername(memberRespVo.getUsername());
-        order.setOrderSn(orderSn);
-        order.setCreateTime(new Date());
-        order.setTotalAmount(totalAmount);
-        order.setPayAmount(payAmount);
-        order.setFreightAmount(freightAmount);
-        order.setPromotionAmount(BigDecimal.ZERO);
-        order.setIntegrationAmount(BigDecimal.ZERO);
-        order.setCouponAmount(BigDecimal.ZERO);
-        order.setDiscountAmount(BigDecimal.ZERO);
-        order.setPayType(vo.getPayType() == null ? 1 : vo.getPayType());
-        order.setSourceType(0);
-        order.setStatus(0);
-        order.setAutoConfirmDay(7);
-        order.setIntegration(0);
-        order.setGrowth(0);
-        order.setReceiverName(address.getName());
-        order.setReceiverPhone(address.getPhone());
-        order.setReceiverPostCode(address.getPostCode());
-        order.setReceiverProvince(address.getProvince());
-        order.setReceiverCity(address.getCity());
-        order.setReceiverRegion(address.getRegion());
-        order.setReceiverDetailAddress(address.getDetailAddress());
-        order.setNote(vo.getNote());
-        order.setConfirmStatus(0);
-        order.setDeleteStatus(0);
-        order.setUseIntegration(0);
-        this.save(order);
-
-        List<OrderItemEntity> orderItems = items.stream().map(item -> {
-            OrderItemEntity orderItem = new OrderItemEntity();
-            orderItem.setOrderId(order.getId());
-            orderItem.setOrderSn(orderSn);
-            orderItem.setSkuId(item.getSkuId());
-            orderItem.setSkuName(item.getTitle());
-            orderItem.setSkuPic(item.getImage());
-            orderItem.setSkuPrice(item.getPrice());
-            orderItem.setSkuQuantity(item.getCount());
-            orderItem.setSkuAttrsVals(JSON.toJSONString(item.getSkuAttrValues()));
-            orderItem.setPromotionAmount(BigDecimal.ZERO);
-            orderItem.setCouponAmount(BigDecimal.ZERO);
-            orderItem.setIntegrationAmount(BigDecimal.ZERO);
-            orderItem.setRealAmount(item.getPrice().multiply(new BigDecimal(item.getCount())));
-            orderItem.setGiftIntegration(0);
-            orderItem.setGiftGrowth(0);
-            return orderItem;
-        }).collect(Collectors.toList());
-        orderItemService.saveBatch(orderItems);
-
-        return order;
+        return orderEntity;
     }
 
     /**

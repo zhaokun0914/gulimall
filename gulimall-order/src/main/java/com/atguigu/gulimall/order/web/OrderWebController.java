@@ -1,9 +1,9 @@
 package com.atguigu.gulimall.order.web;
 
-import com.atguigu.gulimall.order.entity.OrderEntity;
 import com.atguigu.gulimall.order.service.OrderService;
 import com.atguigu.gulimall.order.vo.OrderConfirmVo;
 import com.atguigu.gulimall.order.vo.OrderSubmitVo;
+import com.atguigu.gulimall.order.vo.SubmitOrderResponseVo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -36,12 +36,33 @@ public class OrderWebController {
     /**
      * 提交订单：校验令牌、保存订单与订单项后跳转收银页
      */
-    @PostMapping("/submit")
+    @PostMapping({"/submitOrder"})
     public String submitOrder(OrderSubmitVo vo, Model model, RedirectAttributes redirectAttributes) {
         try {
-            OrderEntity order = orderService.submitOrder(vo);
-            model.addAttribute("order", order);
-            return "pay";
+            SubmitOrderResponseVo responseVo = orderService.submitOrder(vo);
+            if (responseVo.getCode() == 0) {
+                // 下单成功，跳转收银页
+                model.addAttribute("submitOrderResp", responseVo);
+                return "pay";
+            } else {
+                // 下单失败，回到订单确认页并提示原因
+                String msg = "下单失败;";
+                switch (responseVo.getCode()) {
+                    case 1:
+                        msg += "防重令牌校验失败";
+                        break;
+                    case 2:
+                        msg += "商品价格发生变化，请确认后再次提交";
+                        break;
+                    case 3:
+                        msg += "商品库存不足";
+                        break;
+                    default:
+                        break;
+                }
+                redirectAttributes.addFlashAttribute("msg", msg);
+                return "redirect:http://order.gulimall.com/toTrade";
+            }
         } catch (Exception e) {
             log.error("订单提交失败", e);
             redirectAttributes.addFlashAttribute("msg", e.getMessage());

@@ -27,6 +27,7 @@ import com.atguigu.gulimall.order.vo.OrderConfirmVo;
 import com.atguigu.gulimall.order.vo.OrderItemVo;
 import com.atguigu.gulimall.order.vo.OrderSubmitVo;
 import com.atguigu.gulimall.order.vo.SubmitOrderResponseVo;
+import com.atguigu.gulimall.order.vo.WareSkuLockVo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
@@ -207,11 +208,42 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         } else {
             // 2. 创建订单、订单项
             OrderCreateTo order = createOrder(memberRespVo, submitVo);
-            // 3. 保存订单
-            saveOrder(order);
-            responseVo.setOrder(order.getOrder());
-            responseVo.setCode(0);
-            return responseVo;
+            // 2.1 订单验价：对比后端计算的应付金额与前端提交的支付金额
+            BigDecimal payAmount = order.getOrder().getPayAmount();
+            BigDecimal payPrice = submitVo.getPayPrice();
+            if (Math.abs(payAmount.subtract(payPrice).doubleValue()) < 0.01) {
+                // 3. 保存订单
+                saveOrder(order);
+                // 4. 锁定库存
+                WareSkuLockVo lockVo = new WareSkuLockVo();
+                lockVo.setOrderSn(order.getOrder().getOrderSn());
+                List<OrderItemVo> locks = order.getOrderItems().stream().map(item -> {
+                    OrderItemVo itemVo = new OrderItemVo();
+                    itemVo.setSkuId(item.getSkuId());
+                    itemVo.setTitle(item.getSkuName());
+                    itemVo.setCount(item.getSkuQuantity());
+                    return itemVo;
+                }).collect(Collectors.toList());
+                lockVo.setLocks(locks);
+
+                R lockResp = wareFeignService.orderLockStock(lockVo);
+                if (lockResp.getCode() == 0) {
+                    // 锁定库存成功
+                    responseVo.setOrder(order.getOrder());
+                    responseVo.setCode(0);
+                    return responseVo;
+                } else {
+                    // 锁定库存失败
+                    log.error("锁定库存失败，orderSn={}，msg={}",
+                            order.getOrder().getOrderSn(), lockResp.get("msg"));
+                    responseVo.setCode(3);
+                    return responseVo;
+                }
+            } else {
+                // 价格发生了变化
+                responseVo.setCode(2);
+                return responseVo;
+            }
         }
     }
 
@@ -222,7 +254,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         this.save(order);
         List<OrderItemEntity> orderItems = orderCreateTo.getOrderItems();
         if (orderItems != null && !orderItems.isEmpty()) {
-            orderItems.forEach(item -> item.setOrderId(order.getId()));
+            orderItems.forEach(item -> {
+                item.setOrderId(order.getId());
+                item.setOrderSn(order.getOrderSn());
+            });
             orderItemService.saveBatch(orderItems);
         }
     }
@@ -237,29 +272,116 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         OrderEntity entity = buildOrder(memberRespVo, submitVo, orderSn);
 
         // 构建订单项
-        List<OrderItemEntity> orderItemEntities = buildOrderItems();
+        List<OrderItemEntity> orderItemEntities = buildOrderItems(orderSn);
 
         // 计算价格
+        computePrice(entity, orderItemEntities);
 
-
+        createTo.setOrder(entity);
+        createTo.setOrderItems(orderItemEntities);
         return createTo;
     }
 
-    private List<OrderItemEntity> buildOrderItems() {
+    /**
+     * 计算订单价格：汇总各订单项金额与优惠，得出订单总额、应付总额、积分与成长值
+     */
+    private void computePrice(OrderEntity orderEntity, List<OrderItemEntity> orderItemEntities) {
+        BigDecimal total = new BigDecimal("0.0");
+        BigDecimal coupon = new BigDecimal("0.0");
+        BigDecimal integration = new BigDecimal("0.0");
+        BigDecimal promotion = new BigDecimal("0.0");
+        BigDecimal gift = new BigDecimal("0.0");
+        BigDecimal growth = new BigDecimal("0.0");
+        for (OrderItemEntity entity : orderItemEntities) {
+            coupon = coupon.add(entity.getCouponAmount());
+            integration = integration.add(entity.getIntegrationAmount());
+            promotion = promotion.add(entity.getPromotionAmount());
+            total = total.add(entity.getRealAmount());
+            gift = gift.add(new BigDecimal(entity.getGiftIntegration().toString()));
+            growth = growth.add(new BigDecimal(entity.getGiftGrowth().toString()));
+        }
+
+        // 订单总价
+        orderEntity.setTotalAmount(total);
+        // 应付总额 = 订单总价 + 运费
+        orderEntity.setPayAmount(total.add(orderEntity.getFreightAmount()));
+        orderEntity.setPromotionAmount(promotion);
+        orderEntity.setIntegrationAmount(integration);
+        orderEntity.setCouponAmount(coupon);
+
+        // 设置积分、成长值
+        orderEntity.setIntegration(gift.intValue());
+        orderEntity.setGrowth(growth.intValue());
+
+        // 设置删除状态
+        orderEntity.setDeleteStatus(0);
+    }
+
+    private List<OrderItemEntity> buildOrderItems(String orderSn) {
         List<OrderItemVo> currentUserCartItems = cartFeignService.getCurrentUserCartItems();
         if (currentUserCartItems != null && !currentUserCartItems.isEmpty()) {
-            List<OrderItemEntity> itemEntities = currentUserCartItems.stream().map(cartItem -> {
-                OrderItemEntity itemEntity = buildOrderItem(cartItem);
-                return itemEntity;
-            }).collect(Collectors.toList());
-            return itemEntities;
+            return currentUserCartItems.stream()
+                    .map(item -> {
+                        OrderItemEntity itemEntity = buildOrderItem(item);
+                        itemEntity.setOrderSn(orderSn);
+                        return itemEntity;
+                    })
+                    .collect(Collectors.toList());
         }
         return new ArrayList<>();
     }
 
+    /**
+     * 构造单个订单项：商品 SPU/SKU 信息、购买数量、赠送积分成长值、优惠与实付金额
+     */
     private OrderItemEntity buildOrderItem(OrderItemVo item) {
+        OrderItemEntity itemEntity = new OrderItemEntity();
 
-        return null;
+        // 1、订单信息（订单号、订单 id 在保存订单时回填）
+
+        // 2、商品的 SPU 信息
+        Long skuId = item.getSkuId();
+        R spuResp = productFeignService.getSpuBySkuId(skuId);
+        if (spuResp.getCode() != 0) {
+            log.error("查询商品 SPU 信息失败，skuId={}，msg={}", skuId, spuResp.get("msg"));
+            throw new RRException("查询商品信息失败");
+        }
+        SpuInfoTo spuInfo = spuResp.getData(new TypeReference<SpuInfoTo>() {});
+        if (spuInfo == null) {
+            throw new RRException("商品信息不存在");
+        }
+        itemEntity.setSpuId(spuInfo.getId());
+        itemEntity.setSpuBrand(spuInfo.getBrandId() == null ? null : spuInfo.getBrandId().toString());
+        itemEntity.setSpuName(spuInfo.getSpuName());
+        itemEntity.setCategoryId(spuInfo.getCatalogId());
+
+        // 3、商品的 SKU 信息
+        itemEntity.setSkuId(skuId);
+        itemEntity.setSkuName(item.getTitle());
+        itemEntity.setSkuPic(item.getImage());
+        itemEntity.setSkuPrice(item.getPrice());
+        String skuAttrsVals = StringUtils.collectionToDelimitedString(item.getSkuAttrValues(), ";");
+        itemEntity.setSkuAttrsVals(skuAttrsVals);
+        itemEntity.setSkuQuantity(item.getCount());
+
+        // 4、优惠信息（暂不做优惠计算）
+
+        // 5、积分信息：按商品总价赠送成长值与积分
+        BigDecimal totalPrice = item.getPrice().multiply(new BigDecimal(item.getCount()));
+        itemEntity.setGiftGrowth(totalPrice.intValue());
+        itemEntity.setGiftIntegration(totalPrice.intValue());
+
+        // 6、订单项的价格信息
+        itemEntity.setPromotionAmount(new BigDecimal("0"));
+        itemEntity.setCouponAmount(new BigDecimal("0"));
+        itemEntity.setIntegrationAmount(new BigDecimal("0"));
+        // 当前订单项的实际金额 = 总额 - 各种优惠
+        BigDecimal realAmount = totalPrice.subtract(itemEntity.getPromotionAmount())
+                .subtract(itemEntity.getCouponAmount())
+                .subtract(itemEntity.getIntegrationAmount());
+        itemEntity.setRealAmount(realAmount);
+
+        return itemEntity;
     }
 
     private OrderEntity buildOrder(MemberRespVo memberRespVo, OrderSubmitVo submitVo, String orderSn) {

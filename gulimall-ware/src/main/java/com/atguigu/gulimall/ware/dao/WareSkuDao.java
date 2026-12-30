@@ -33,4 +33,14 @@ public interface WareSkuDao extends BaseMapper<WareSkuEntity> {
      */
     List<SkuHasStockVo> getSkuHasStock(@Param("skuIds") List<Long> skuIds);
 
+    /**
+     * 查询某个 sku 在哪些仓库有可用库存（stock - stock_locked > 0）
+     */
+    List<Long> listWareIdHasSkuStock(@Param("skuId") Long skuId);
+
+    /**
+     * 锁定某个仓库的库存：可用库存足够时增加锁定库存并返回受影响行数
+     */
+    int lockSkuStock(@Param("skuId") Long skuId, @Param("wareId") Long wareId, @Param("num") Integer num);
+
 }

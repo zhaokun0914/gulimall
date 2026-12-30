@@ -1,6 +1,7 @@
 package com.atguigu.gulimall.order.feign;
 
 import com.atguigu.common.utils.R;
+import com.atguigu.gulimall.order.vo.WareSkuLockVo;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import java.util.List;
 
 /**
- * 远程调用仓储服务，查询订单确认页库存状态与运费
+ * 远程调用仓储服务，查询库存状态、运费并锁定库存
  */
 @FeignClient("gulimall-ware")
 public interface WareFeignService {
@@ -26,5 +27,11 @@ public interface WareFeignService {
      */
     @RequestMapping("/ware/wareinfo/fare/{addrId}")
     R getFare(@PathVariable("addrId") Long addrId);
+
+    /**
+     * 锁定订单库存
+     */
+    @PostMapping("/ware/waresku/lock/order")
+    R orderLockStock(@RequestBody WareSkuLockVo vo);
 
 }

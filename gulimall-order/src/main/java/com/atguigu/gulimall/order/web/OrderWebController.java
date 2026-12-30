@@ -1,5 +1,6 @@
 package com.atguigu.gulimall.order.web;
 
+import com.atguigu.common.exception.NoStockException;
 import com.atguigu.gulimall.order.service.OrderService;
 import com.atguigu.gulimall.order.vo.OrderConfirmVo;
 import com.atguigu.gulimall.order.vo.OrderSubmitVo;
@@ -63,6 +64,11 @@ public class OrderWebController {
                 redirectAttributes.addFlashAttribute("msg", msg);
                 return "redirect:http://order.gulimall.com/toTrade";
             }
+        } catch (NoStockException e) {
+            // 库存锁定失败，订单事务已回滚，回到确认页提示用户
+            log.error("订单提交失败：{}", e.getMessage());
+            redirectAttributes.addFlashAttribute("msg", "商品库存不足，下单失败");
+            return "redirect:http://order.gulimall.com/toTrade";
         } catch (Exception e) {
             log.error("订单提交失败", e);
             redirectAttributes.addFlashAttribute("msg", e.getMessage());

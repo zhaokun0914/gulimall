@@ -1,5 +1,7 @@
 package com.atguigu.gulimall.ware.exception;
 
+import com.atguigu.common.exception.BizCodeEnume;
+import com.atguigu.common.exception.NoStockException;
 import com.atguigu.common.exception.RRException;
 import com.atguigu.common.utils.R;
 import lombok.extern.slf4j.Slf4j;
@@ -20,5 +22,15 @@ public class GulimallExceptionControllerAdvice {
     public R handleRRException(RRException e) {
         log.error("业务异常：{}", e.getMessage());
         return R.error(e.getCode(), e.getMsg());
+    }
+
+    /**
+     * 商品库存不足异常
+     */
+    @ExceptionHandler(NoStockException.class)
+    public R handleNoStockException(NoStockException e) {
+        log.error("库存不足：{}", e.getMessage());
+        return R.error(BizCodeEnume.NO_STOCK_EXCEPTION.getCode(),
+                BizCodeEnume.NO_STOCK_EXCEPTION.getMsg());
     }
 }

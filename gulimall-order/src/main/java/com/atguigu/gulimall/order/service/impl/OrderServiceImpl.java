@@ -1,6 +1,7 @@
 package com.atguigu.gulimall.order.service.impl;
 
 import com.alibaba.fastjson.TypeReference;
+import com.atguigu.common.exception.NoStockException;
 import com.atguigu.common.exception.RRException;
 import com.atguigu.common.constant.OrderConstant;
 import com.atguigu.common.to.SkuHasStockVo;
@@ -233,11 +234,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
                     responseVo.setCode(0);
                     return responseVo;
                 } else {
-                    // 锁定库存失败
+                    // 锁定库存失败：抛出运行时异常触发本地事务回滚，撤销已保存的订单与订单项
                     log.error("锁定库存失败，orderSn={}，msg={}",
                             order.getOrder().getOrderSn(), lockResp.get("msg"));
-                    responseVo.setCode(3);
-                    return responseVo;
+                    throw new NoStockException("商品库存不足，锁定库存失败");
                 }
             } else {
                 // 价格发生了变化

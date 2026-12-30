@@ -32,7 +32,9 @@ public interface WareSkuService extends IService<WareSkuEntity> {
 
     /**
      * 锁定订单所需库存
+     *
+     * @return
      */
-    void orderLockStock(WareSkuLockVo vo);
+    Boolean orderLockStock(WareSkuLockVo vo);
 }
 

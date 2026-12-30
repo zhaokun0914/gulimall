@@ -1,7 +1,6 @@
 package com.atguigu.gulimall.ware.service.impl;
 
-import com.atguigu.common.exception.BizCodeEnume;
-import com.atguigu.common.exception.RRException;
+import com.atguigu.common.exception.NoStockException;
 import com.atguigu.common.to.SkuHasStockVo;
 import com.atguigu.common.utils.PageUtils;
 import com.atguigu.common.utils.Query;
@@ -111,13 +110,15 @@ public class WareSkuServiceImpl extends ServiceImpl<WareSkuDao, WareSkuEntity> i
     /**
      * 锁定订单库存：按 sku 依次尝试其有库存的仓库扣减可用库存（增加锁定库存），
      * 任一商品锁定失败则抛异常回滚本次已锁定的库存。
+     *
+     * @return
      */
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = NoStockException.class)
     @Override
-    public void orderLockStock(WareSkuLockVo vo) {
+    public Boolean orderLockStock(WareSkuLockVo vo) {
         List<OrderItemVo> locks = vo.getLocks();
         if (locks == null || locks.isEmpty()) {
-            return;
+            return false;
         }
 
         // 1、查出每个商品在哪些仓库有库存
@@ -133,7 +134,9 @@ public class WareSkuServiceImpl extends ServiceImpl<WareSkuDao, WareSkuEntity> i
         for (SkuWareHasStock hasStock : skuWareHasStocks) {
             boolean lockSuccess = false;
             List<Long> wareIds = hasStock.getWareIds();
-            if (wareIds != null && !wareIds.isEmpty()) {
+            if (wareIds == null || wareIds.isEmpty()) {
+                throw new NoStockException(hasStock.getSkuId());
+            } else {
                 for (Long wareId : wareIds) {
                     // 锁定成功返回 1
                     int rows = wareSkuDao.lockSkuStock(hasStock.getSkuId(), wareId, hasStock.getNum());
@@ -148,9 +151,10 @@ public class WareSkuServiceImpl extends ServiceImpl<WareSkuDao, WareSkuEntity> i
                 log.error("锁定库存失败，订单号={}，skuId={}，数量={}",
                         vo.getOrderSn(), hasStock.getSkuId(), hasStock.getNum());
                 // 事务回滚，撤销本次订单已经锁定的库存
-                throw new RRException("库存不足，锁定失败", BizCodeEnume.NO_STOCK_EXCEPTION.getCode());
+                throw new NoStockException(hasStock.getSkuId());
             }
         }
+        return true;
     }
 
     /**

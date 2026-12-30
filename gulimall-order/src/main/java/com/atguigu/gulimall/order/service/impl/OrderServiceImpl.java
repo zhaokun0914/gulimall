@@ -302,21 +302,21 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         BigDecimal gift = new BigDecimal("0.0");
         BigDecimal growth = new BigDecimal("0.0");
         for (OrderItemEntity entity : orderItemEntities) {
+            total = total.add(entity.getRealAmount());
             coupon = coupon.add(entity.getCouponAmount());
             integration = integration.add(entity.getIntegrationAmount());
             promotion = promotion.add(entity.getPromotionAmount());
-            total = total.add(entity.getRealAmount());
             gift = gift.add(new BigDecimal(entity.getGiftIntegration().toString()));
             growth = growth.add(new BigDecimal(entity.getGiftGrowth().toString()));
         }
 
         // 订单总价
         orderEntity.setTotalAmount(total);
+        orderEntity.setCouponAmount(coupon);
+        orderEntity.setIntegrationAmount(integration);
+        orderEntity.setPromotionAmount(promotion);
         // 应付总额 = 订单总价 + 运费
         orderEntity.setPayAmount(total.add(orderEntity.getFreightAmount()));
-        orderEntity.setPromotionAmount(promotion);
-        orderEntity.setIntegrationAmount(integration);
-        orderEntity.setCouponAmount(coupon);
 
         // 设置积分、成长值
         orderEntity.setIntegration(gift.intValue());

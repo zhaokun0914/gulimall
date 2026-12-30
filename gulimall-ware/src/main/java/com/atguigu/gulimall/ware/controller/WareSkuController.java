@@ -98,7 +98,10 @@ public class WareSkuController {
     public R orderLockStock(@RequestBody WareSkuLockVo vo) {
         try {
             Boolean stock = wareSkuService.orderLockStock(vo);
-            return R.ok();
+            if (Boolean.TRUE.equals(stock)) {
+                return R.ok();
+            }
+            return R.error(BizCodeEnume.NO_STOCK_EXCEPTION.getCode(), BizCodeEnume.NO_STOCK_EXCEPTION.getMsg());
         } catch (NoStockException e) {
             return R.error(BizCodeEnume.NO_STOCK_EXCEPTION.getCode(), BizCodeEnume.NO_STOCK_EXCEPTION.getMsg());
         }

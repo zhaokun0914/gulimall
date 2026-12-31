@@ -76,6 +76,12 @@
             <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
 
+        <!-- 分布式事务 Seata：统一在 common 引入，所有微服务自动获得 Seata 客户端与数据源自动代理能力 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-seata</artifactId>
+        </dependency>
+
         <!-- 分布式 Session 共享：Redis 连接与 Spring Session 统一由 common 提供，所有微服务均可直接使用 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

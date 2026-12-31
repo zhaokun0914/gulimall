@@ -32,6 +32,7 @@ import com.atguigu.gulimall.order.vo.WareSkuLockVo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.framework.AopContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -233,6 +234,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
         return confirmVo;
     }
 
+    /**
+     * 提交订单：标注 @GlobalTransactional 作为 Seata 全局事务入口（TM），
+     * 下单过程中远程调用的库存锁定等分支事务（RM）会统一注册到 TC，
+     * 任意分支失败或订单本地事务回滚时，由 TC 协调所有分支一起回滚。
+     */
+    @GlobalTransactional(name = "gulimall-order-submit", rollbackFor = Exception.class)
     @Transactional
     @Override
     public SubmitOrderResponseVo submitOrder(OrderSubmitVo submitVo) {

@@ -33,10 +33,12 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.aop.framework.AopContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestAttributes;
@@ -103,6 +105,39 @@ public class OrderServiceImpl extends ServiceImpl<OrderDao, OrderEntity> impleme
 
     @Autowired
     private ThreadPoolExecutor executor;
+
+    /**
+     * 本地事务传播行为示例（在同一个 service 内用代理对象调用本类事务方法）：
+     * 若直接调用 this.b()/b()，属于同类内部调用，绕过了事务代理对象，
+     * b、c 上的 @Transactional 设置都会失效，与 a 共用同一个事务；
+     * 通过 AopContext.currentProxy() 拿到代理对象再调用，b、c 的事务设置才会生效。
+     */
+    @Transactional(timeout = 30)
+    @Override
+    public void a() {
+        // b(); // 直接调用：a 事务传播给 b 事务，b 的事务设置失效
+        // c(); // 直接调用：不会新建事务，仍与 a 共用同一个事务
+        // 解决方案：使用代理对象调用，事务传播行为生效
+        OrderService orderService = (OrderService) AopContext.currentProxy();
+        orderService.b();
+        orderService.c();
+    }
+
+    /**
+     * REQUIRED：当前存在事务则加入，timeout 等设置以 a 的事务为准（此处 2 秒不生效）
+     */
+    @Transactional(propagation = Propagation.REQUIRED, timeout = 2)
+    @Override
+    public void b() {
+    }
+
+    /**
+     * REQUIRES_NEW：挂起 a 的事务，单独开启一个新事务，a 回滚不影响 c
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void c() {
+    }
 
     @Override
     public PageUtils queryPage(Map<String, Object> params) {

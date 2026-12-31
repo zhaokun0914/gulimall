@@ -29,5 +29,20 @@ public interface OrderService extends IService<OrderEntity> {
      * 提交订单
      */
     SubmitOrderResponseVo submitOrder(OrderSubmitVo vo);
+
+    /**
+     * 本地事务传播行为示例：a 方法开启事务后通过代理对象调用本类的 b、c 方法
+     */
+    void a();
+
+    /**
+     * 本地事务传播行为示例：REQUIRED 加入当前事务（timeout 会被 a 的事务设置覆盖）
+     */
+    void b();
+
+    /**
+     * 本地事务传播行为示例：REQUIRES_NEW 挂起当前事务并创建新事务
+     */
+    void c();
 }
 

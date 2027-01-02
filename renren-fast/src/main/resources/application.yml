@@ -67,3 +67,7 @@ renren:
     # token有效时长，7天，单位秒
     expire: 604800
     header: token
+
+# 不参与 Seata 分布式事务，关闭 Seata 客户端，避免初始化 TM/RM 连接 TC 报错
+seata:
+  enabled: false

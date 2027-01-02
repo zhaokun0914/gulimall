@@ -87,3 +87,7 @@ server:
   port: 88
   # 让网关识别 nginx 转发的 X-Forwarded-* 头，拿到真实客户端 IP / 协议
   forward-headers-strategy: NATIVE
+
+# 不参与 Seata 分布式事务，关闭 Seata 客户端，避免初始化 TM/RM 连接 TC 报错
+seata:
+  enabled: false
